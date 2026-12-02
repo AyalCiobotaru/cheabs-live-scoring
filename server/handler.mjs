@@ -596,6 +596,7 @@ async function publishMatch(eventCode, poolId, match) {
   ablyRest ??= new Rest({ key: process.env.ABLY_API_KEY });
   const channel = ablyRest.channels.get(eventChannelName(eventCode));
   await channel.publish('event-update', {
+    schemaVersion: 1,
     clientId: 'server',
     eventCode,
     kind: 'match-updated',

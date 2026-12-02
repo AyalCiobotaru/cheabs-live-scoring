@@ -80,22 +80,6 @@ export class ScoringRealtimeService {
     this.requestSnapshot();
   }
 
-  publishMatch(pool: PoolState, match: Match): void {
-    if (!this.channel || !this.eventCode) {
-      return;
-    }
-
-    void this.channel.publish(this.updateEventName, {
-      clientId: this.clientId,
-      eventCode: this.eventCode,
-      kind: 'match-updated',
-      message: 'Scoring match update.',
-      updatedAt: new Date().toISOString(),
-      poolId: pool.id,
-      match
-    } satisfies RealtimeSnapshot);
-  }
-
   publishPoolTimer(pool: PoolState): void {
     if (!this.channel || !this.eventCode) {
       return;

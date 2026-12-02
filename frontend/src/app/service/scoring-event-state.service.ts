@@ -1236,9 +1236,6 @@ export class ScoringEventStateService {
       return;
     }
 
-    if (!pool.hidden) {
-      this.realtime.publishMatch(pool, match);
-    }
     this.bump();
   }
 
@@ -1263,9 +1260,6 @@ export class ScoringEventStateService {
     const persisted = await this.persistMatch(pool, match, timerAction);
 
     if (persisted) {
-      if (!pool.hidden) {
-        this.realtime.publishMatch(pool, match);
-      }
       if (timerAction && !pool.hidden) {
         this.realtime.publishPoolTimer(pool);
       }

@@ -7,6 +7,7 @@ export interface PoolTimerUpdate {
 }
 
 export interface RealtimeSnapshot {
+  schemaVersion?: number;
   clientId: string;
   eventCode: string;
   kind:
