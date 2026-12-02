@@ -107,6 +107,7 @@
 .summary-standing-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px 44px 58px;
+  background: #f8fafc;
 }
 
 .summary-standings-header {
@@ -116,13 +117,13 @@
   font-weight: 800;
 }
 
-.summary-standings-header span,
-.summary-standing-row span {
+.summary-standings-header > span,
+.summary-standing-row > span {
   border-bottom: 1px solid #e3e9f1;
-  padding: 8px;
+  padding: 10px 8px;
 }
 
-.summary-standing-row:last-child span {
+.summary-standing-row:last-child > span {
   border-bottom: 0;
 }
 
@@ -134,6 +135,9 @@
 }
 
 .summary-standing-row > span:nth-child(n + 2) {
+  align-items: center;
+  display: flex;
+  justify-content: center;
   text-align: center;
 }
 
@@ -141,6 +145,13 @@
   align-items: center;
   display: flex;
   gap: 6px;
+}
+
+.summary-team-name > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .seeded-truth-seed {
