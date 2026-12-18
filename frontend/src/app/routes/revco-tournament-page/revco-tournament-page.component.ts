@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RevcoTournamentRound, RevcoTournamentState } from '../../models/event.models';
+import { RevcoGameAssignment, RevcoTournamentRound, RevcoTournamentState } from '../../models/event.models';
 import { ScoringEventStateService } from '../../service/scoring-event-state.service';
 
 interface Standing {
@@ -10,15 +10,6 @@ interface Standing {
   differential: number;
   pointsFor: number;
   lot: number;
-}
-
-interface GameAssignment {
-  teamAMen: [number, number];
-  teamAWomen: [number, number];
-  teamBMen: [number, number];
-  teamBWomen: [number, number];
-  workMan: number;
-  workWoman: number;
 }
 
 const MEN_PAIRINGS: Array<[[number, number], [number, number]]> = [
@@ -40,12 +31,8 @@ const WOMEN_GAME_ORDER = [1, 3, 0, 4, 2];
 export class RevcoTournamentPageComponent {
   readonly scoring = inject(ScoringEventStateService);
   readonly targets = [21, 21, 21];
-  readonly courtLabels = [
-    ['Court 1 · Pool A', 'Court 2 · Pool B'],
-    ['Court 1 · Upper', 'Court 2 · Lower'],
-    ['Court 1 · Gold', 'Court 2 · Silver']
-  ];
   selectedRound = 0;
+  courtCount = 2;
   menText = '';
   womenText = '';
   status = '';
@@ -54,6 +41,7 @@ export class RevcoTournamentPageComponent {
     const tournament = this.tournament;
     this.menText = tournament?.men.join('\n') ?? '';
     this.womenText = tournament?.women.join('\n') ?? '';
+    this.courtCount = tournament?.courtCount ?? 2;
     this.selectedRound = Math.max(0, (tournament?.rounds.length ?? 1) - 1);
   }
 
@@ -65,24 +53,40 @@ export class RevcoTournamentPageComponent {
     return this.tournament?.rounds[this.selectedRound] ?? null;
   }
 
+  get validCourtCounts(): number[] {
+    const men = this.parseNames(this.menText);
+    const women = this.parseNames(this.womenText);
+    if (men.length !== women.length) return [];
+    return Array.from({ length: Math.floor(men.length / 5) }, (_, index) => index + 1).filter(
+      (count) => Math.floor(men.length / count) >= 5 && Math.ceil(men.length / count) <= 8
+    );
+  }
+
   async drawOpeningRound(): Promise<void> {
     if (!this.scoring.isAdmin || this.tournament?.rounds.length) return;
     const men = this.parseNames(this.menText);
     const women = this.parseNames(this.womenText);
-    if (!this.validNames(men) || !this.validNames(women)) {
-      this.status = 'Enter 10 distinct names in each list, one name per line.';
+    if (!this.validNames(men) || !this.validNames(women) || men.length !== women.length) {
+      this.status = 'Enter equal numbers of distinct men and women.';
+      return;
+    }
+    if (!this.validCourtCounts.includes(this.courtCount)) {
+      this.status = 'Choose a court count that creates pools of 5 to 8 men and 5 to 8 women.';
       return;
     }
     if (!this.scoring.event) return;
+    const sizes = this.poolSizes(men.length, this.courtCount);
+    let offset = 0;
+    const groups = sizes.map((size) => {
+      const group: [string[], string[]] = [men.slice(offset, offset + size), women.slice(offset, offset + size)];
+      offset += size;
+      return group;
+    });
     this.scoring.event.revcoTournament = {
       men,
       women,
-      rounds: [
-        this.newRound([
-          [men.slice(0, 5), women.slice(0, 5)],
-          [men.slice(5), women.slice(5)]
-        ])
-      ],
+      courtCount: this.courtCount,
+      rounds: [this.newRound(groups)],
       updatedAt: null
     };
     this.selectedRound = 0;
@@ -107,17 +111,19 @@ export class RevcoTournamentPageComponent {
     const tournament = this.tournament;
     const round = this.round;
     if (!tournament || !round || !this.complete(round) || this.selectedRound !== tournament.rounds.length - 1 || this.selectedRound >= 2) return;
-    const groups: [[string[], string[]], [string[], string[]]] = [[[], []], [[], []]];
+    const groups: Array<[string[], string[]]> = Array.from(
+      { length: tournament.courtCount },
+      () => [[], []] as [string[], string[]]
+    );
+    const sizes = round.groups.map((group) => group[0].length);
     for (let sex = 0; sex < 2; sex += 1) {
-      const a = this.standings(round, 0, sex);
-      const b = this.standings(round, 1, sex);
-      if (this.selectedRound === 0) {
-        const thirds = [a[2], b[2]].sort((left, right) => this.compare(left, right));
-        groups[0][sex] = [...a.slice(0, 2), ...b.slice(0, 2), thirds[0]].map((player) => player.name);
-        groups[1][sex] = [...a.slice(3), ...b.slice(3), thirds[1]].map((player) => player.name);
-      } else {
-        groups[0][sex] = [...a.slice(0, 3), ...b.slice(0, 2)].map((player) => player.name);
-        groups[1][sex] = [...a.slice(3), ...b.slice(2)].map((player) => player.name);
+      const ranked = round.groups
+        .flatMap((_, court) => this.standings(round, court, sex))
+        .sort((left, right) => this.compare(left, right));
+      let offset = 0;
+      for (let court = 0; court < sizes.length; court += 1) {
+        groups[court][sex] = ranked.slice(offset, offset + sizes[court]).map((player) => player.name);
+        offset += sizes[court];
       }
     }
     tournament.rounds.push(this.newRound(groups));
@@ -127,18 +133,26 @@ export class RevcoTournamentPageComponent {
 
   async reset(): Promise<void> {
     if (!this.scoring.isAdmin || !this.scoring.event || !confirm('Reset the King & Queen tournament and erase all scores?')) return;
-    this.scoring.event.revcoTournament = { men: [], women: [], rounds: [], updatedAt: null };
+    this.scoring.event.revcoTournament = { men: [], women: [], courtCount: 2, rounds: [], updatedAt: null };
     this.menText = '';
     this.womenText = '';
     this.selectedRound = 0;
+    this.courtCount = 2;
     this.status = (await this.scoring.saveRevcoTournament()) ? 'Tournament reset.' : 'The tournament could not be reset.';
   }
 
   standings(round: RevcoTournamentRound, court: number, sex: number): Standing[] {
-    const players = round.groups[court][sex].map((name, index) => ({ name, wins: 0, losses: 0, differential: 0, pointsFor: 0, lot: index * 2 + court }));
+    const players = round.groups[court][sex].map((name, index) => ({
+      name,
+      wins: 0,
+      losses: 0,
+      differential: 0,
+      pointsFor: 0,
+      lot: index * round.groups.length + court
+    }));
     round.scores[court].forEach((score, gameIndex) => {
       if (!this.completeScore(score)) return;
-      const assignment = this.game(gameIndex);
+      const assignment = this.game(round, court, gameIndex);
       const teams = sex === 0
         ? [assignment.teamAMen, assignment.teamBMen]
         : [assignment.teamAWomen, assignment.teamBWomen];
@@ -157,7 +171,9 @@ export class RevcoTournamentPageComponent {
     return players.sort((left, right) => this.compare(left, right));
   }
 
-  game(gameIndex: number): GameAssignment {
+  game(round: RevcoTournamentRound, court: number, gameIndex: number): RevcoGameAssignment {
+    const saved = round.assignments?.[court]?.[gameIndex];
+    if (saved) return saved;
     const [teamAMen, teamBMen] = MEN_PAIRINGS[gameIndex];
     const womenGame = WOMEN_GAME_ORDER[gameIndex];
     const womenPairs = MEN_PAIRINGS[womenGame];
@@ -172,6 +188,13 @@ export class RevcoTournamentPageComponent {
     };
   }
 
+  courtLabel(roundIndex: number, court: number): string {
+    if (roundIndex === 0) return `Court ${court + 1} · Pool ${this.poolName(court)}`;
+    if (roundIndex === 1) return `Court ${court + 1} · Tier ${court + 1}`;
+    const finalNames = ['Gold', 'Silver', 'Bronze'];
+    return `Court ${court + 1} · ${finalNames[court] ?? `Tier ${court + 1}`}`;
+  }
+
   player(round: RevcoTournamentRound, court: number, sex: number, index: number): string {
     return round.groups[court][sex][index];
   }
@@ -182,7 +205,86 @@ export class RevcoTournamentPageComponent {
 
   private compare(left: Standing, right: Standing): number { return right.wins - left.wins || right.differential - left.differential || right.pointsFor - left.pointsFor || left.lot - right.lot; }
   private parseNames(value: string): string[] { return value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean); }
-  private validNames(names: string[]): boolean { return names.length === 10 && new Set(names.map((name) => name.toLowerCase())).size === 10; }
+  private validNames(names: string[]): boolean { return names.length >= 5 && new Set(names.map((name) => name.toLowerCase())).size === names.length; }
   private shuffle(values: string[]): string[] { const copy = [...values]; for (let i = copy.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; } return copy; }
-  private newRound(groups: [[string[], string[]], [string[], string[]]]): RevcoTournamentRound { return { groups: groups.map((court) => court.map((players) => this.shuffle(players))) as [[string[], string[]], [string[], string[]]], scores: Array.from({ length: 2 }, () => Array.from({ length: 5 }, () => [null, null] as [number | null, number | null])) }; }
+  private newRound(groups: Array<[string[], string[]]>): RevcoTournamentRound {
+    const shuffledGroups = groups.map(
+      (court) => [this.shuffle(court[0]), this.shuffle(court[1])] as [string[], string[]]
+    );
+    return {
+      groups: shuffledGroups,
+      assignments: shuffledGroups.map((group) => this.generateAssignments(group[0].length)),
+      scores: shuffledGroups.map((group) =>
+        Array.from({ length: group[0].length }, () => [null, null] as [number | null, number | null])
+      )
+    };
+  }
+
+  private generateAssignments(size: number): RevcoGameAssignment[] {
+    let best: RevcoGameAssignment[] = [];
+    let bestScore = Number.NEGATIVE_INFINITY;
+    for (let attempt = 0; attempt < 400; attempt += 1) {
+      const menOrder = this.shuffle(Array.from({ length: size }, (_, index) => String(index))).map(Number);
+      const womenOrder = this.shuffle(Array.from({ length: size }, (_, index) => String(index))).map(Number);
+      const candidate = Array.from({ length: size }, (_, game) => {
+        const men = [1, 2, 3, 4].map((offset) => menOrder[(game + offset) % size]);
+        const women = [1, 2, 3, 4].map((offset) => womenOrder[(game + offset) % size]);
+        const menPairing = this.randomPairing(men);
+        const womenPairing = this.randomPairing(women);
+        if (Math.random() < 0.5) womenPairing.reverse();
+        return {
+          teamAMen: menPairing[0],
+          teamAWomen: womenPairing[0],
+          teamBMen: menPairing[1],
+          teamBWomen: womenPairing[1],
+          workMan: menOrder[game],
+          workWoman: womenOrder[game]
+        };
+      });
+      const score = this.assignmentDiversity(candidate);
+      if (score > bestScore) {
+        best = candidate;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
+  private randomPairing(players: number[]): [[number, number], [number, number]] {
+    const orders = [[0, 1, 2, 3], [0, 2, 1, 3], [0, 3, 1, 2]];
+    const order = orders[Math.floor(Math.random() * orders.length)];
+    return [[players[order[0]], players[order[1]]], [players[order[2]], players[order[3]]]];
+  }
+
+  private assignmentDiversity(assignments: RevcoGameAssignment[]): number {
+    const teammateCounts = new Map<string, number>();
+    const opponentCounts = new Map<string, number>();
+    const count = (map: Map<string, number>, left: string, right: string) => {
+      const key = [left, right].sort().join(':');
+      map.set(key, (map.get(key) ?? 0) + 1);
+    };
+    for (const game of assignments) {
+      const teamA = [...game.teamAMen.map((id) => `m${id}`), ...game.teamAWomen.map((id) => `w${id}`)];
+      const teamB = [...game.teamBMen.map((id) => `m${id}`), ...game.teamBWomen.map((id) => `w${id}`)];
+      for (const team of [teamA, teamB]) {
+        for (let left = 0; left < team.length; left += 1) {
+          for (let right = left + 1; right < team.length; right += 1) count(teammateCounts, team[left], team[right]);
+        }
+      }
+      for (const left of teamA) for (const right of teamB) count(opponentCounts, left, right);
+    }
+    const repeats = (counts: Map<string, number>) =>
+      [...counts.values()].reduce((total, value) => total + Math.max(0, value - 1) ** 2, 0);
+    return -(repeats(teammateCounts) * 10 + repeats(opponentCounts));
+  }
+
+  private poolSizes(playerCount: number, courtCount: number): number[] {
+    const base = Math.floor(playerCount / courtCount);
+    const remainder = playerCount % courtCount;
+    return Array.from({ length: courtCount }, (_, index) => base + Number(index < remainder));
+  }
+
+  private poolName(index: number): string {
+    return index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
+  }
 }

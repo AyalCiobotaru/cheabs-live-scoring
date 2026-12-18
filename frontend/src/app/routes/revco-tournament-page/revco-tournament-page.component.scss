@@ -8,6 +8,8 @@
 .name-grid, .court-grid, .standings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 label { font-weight: 700; }
 textarea { display: block; width: 100%; min-height: 13rem; margin-top: 0.4rem; padding: 0.6rem; font: inherit; }
+select { display: block; min-width: 8rem; margin: 0.4rem 0 1rem; padding: 0.5rem; font: inherit; }
+.note { color: #8c3628; }
 .round-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
 .round-tabs .active { background: #145c69; border-color: #145c69; color: white; }
 .round-summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

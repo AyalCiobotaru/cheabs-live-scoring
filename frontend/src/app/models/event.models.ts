@@ -13,13 +13,24 @@ export interface EventState {
 }
 
 export interface RevcoTournamentRound {
-  groups: [[string[], string[]], [string[], string[]]];
+  groups: Array<[string[], string[]]>;
   scores: Array<Array<[number | null, number | null]>>;
+  assignments?: RevcoGameAssignment[][];
+}
+
+export interface RevcoGameAssignment {
+  teamAMen: [number, number];
+  teamAWomen: [number, number];
+  teamBMen: [number, number];
+  teamBWomen: [number, number];
+  workMan: number;
+  workWoman: number;
 }
 
 export interface RevcoTournamentState {
   men: string[];
   women: string[];
+  courtCount: number;
   rounds: RevcoTournamentRound[];
   updatedAt: string | null;
 }

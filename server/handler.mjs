@@ -186,7 +186,7 @@ export async function handleApiRequest(request, response) {
           name: typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim() : code,
           type: payload.type === 'king-queen' ? 'king-queen' : 'standard',
           revcoTournament:
-            payload.type === 'king-queen' ? { men: [], women: [], rounds: [], updatedAt: now } : null,
+            payload.type === 'king-queen' ? { men: [], women: [], courtCount: 2, rounds: [], updatedAt: now } : null,
           pools: [],
           activePoolId: null,
           updatedAt: now
@@ -748,29 +748,72 @@ function sanitizeEvent(event, code) {
 function sanitizeRevcoTournament(tournament) {
   const names = (value) =>
     Array.isArray(value)
-      ? value.map((name) => (typeof name === 'string' ? name.trim() : '')).filter(Boolean).slice(0, 10)
+      ? value.map((name) => (typeof name === 'string' ? name.trim() : '')).filter(Boolean).slice(0, 64)
       : [];
+  const inferredCourtCount = Array.isArray(tournament?.rounds?.[0]?.groups)
+    ? tournament.rounds[0].groups.length
+    : 2;
+  const courtCount = clampWholeNumber(tournament?.courtCount ?? inferredCourtCount, 1, 12);
   const sourceRounds = Array.isArray(tournament?.rounds) ? tournament.rounds.slice(0, 3) : [];
-  const rounds = sourceRounds.map((round) => ({
-    groups: Array.from({ length: 2 }, (_, court) =>
-      Array.from({ length: 2 }, (_, sex) => names(round?.groups?.[court]?.[sex]).slice(0, 5))
-    ),
-    scores: Array.from({ length: 2 }, (_, court) =>
-      Array.from({ length: 5 }, (_, game) =>
+  const rounds = sourceRounds.map((round) => {
+    const groups = Array.from({ length: courtCount }, (_, court) =>
+      Array.from({ length: 2 }, (_, sex) => names(round?.groups?.[court]?.[sex]).slice(0, 8))
+    );
+    const assignments = Array.from({ length: courtCount }, (_, court) => {
+      const size = groups[court][0].length;
+      return Array.from({ length: size }, (_, game) =>
+        sanitizeRevcoAssignment(round?.assignments?.[court]?.[game], size)
+      );
+    });
+    return {
+      groups,
+      scores: Array.from({ length: courtCount }, (_, court) =>
+        Array.from({ length: groups[court][0].length }, (_, game) =>
         Array.from({ length: 2 }, (_, side) => {
           const source = round?.scores?.[court]?.[game]?.[side];
           const value = Number(source);
           return source !== null && source !== '' && Number.isInteger(value) && value >= 0 && value <= 99 ? value : null;
         })
       )
-    )
-  }));
+      ),
+      ...(assignments.every((court) => court.every(Boolean)) ? { assignments } : {})
+    };
+  });
   return {
     men: names(tournament?.men),
     women: names(tournament?.women),
+    courtCount,
     rounds,
     updatedAt: typeof tournament?.updatedAt === 'string' ? tournament.updatedAt : new Date().toISOString()
   };
+}
+
+function sanitizeRevcoAssignment(assignment, size) {
+  const pair = (value) =>
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((index) => Number.isInteger(index) && index >= 0 && index < size)
+      ? value
+      : null;
+  const teamAMen = pair(assignment?.teamAMen);
+  const teamAWomen = pair(assignment?.teamAWomen);
+  const teamBMen = pair(assignment?.teamBMen);
+  const teamBWomen = pair(assignment?.teamBWomen);
+  const workMan = assignment?.workMan;
+  const workWoman = assignment?.workWoman;
+  if (
+    !teamAMen ||
+    !teamAWomen ||
+    !teamBMen ||
+    !teamBWomen ||
+    !Number.isInteger(workMan) ||
+    workMan < 0 ||
+    workMan >= size ||
+    !Number.isInteger(workWoman) ||
+    workWoman < 0 ||
+    workWoman >= size
+  ) return null;
+  return { teamAMen, teamAWomen, teamBMen, teamBWomen, workMan, workWoman };
 }
 
 function sanitizePool(pool) {
