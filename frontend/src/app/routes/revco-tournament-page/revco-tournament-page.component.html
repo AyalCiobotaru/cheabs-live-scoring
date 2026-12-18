@@ -65,17 +65,18 @@
       <table>
         <thead>
           <tr>
-            <th>Game</th>
+            <th class="game-column">Game</th>
             <th>Team A</th>
             <th>Team B</th>
             <th>Work</th>
+            <th>Sit</th>
             <th>Score</th>
           </tr>
         </thead>
         <tbody>
           @for (score of round.scores[court]; track $index; let gameIndex = $index) {
           <tr>
-            <td>{{ gameIndex + 1 }}</td>
+            <td class="game-column">{{ gameIndex + 1 }}</td>
             <td>@for (index of game(round, court, gameIndex).teamAMen; track index) { <span>{{ player(round, court, 0, index)
                 }}</span> } @for (index of game(round, court, gameIndex).teamAWomen; track index) { <span>{{ player(round, court, 1,
                 index) }}</span> }</td>
@@ -84,6 +85,11 @@
                 index) }}</span> }</td>
             <td><span>{{ player(round, court, 0, game(round, court, gameIndex).workMan) }}</span><span>{{ player(round, court, 1,
                 game(round, court, gameIndex).workWoman) }}</span></td>
+            <td>
+              @for (name of sittingPlayers(round, court, gameIndex, 0); track name) { <span>{{ name }}</span> }
+              @for (name of sittingPlayers(round, court, gameIndex, 1); track name) { <span>{{ name }}</span> }
+              @if (sittingPlayers(round, court, gameIndex, 0).length === 0 && sittingPlayers(round, court, gameIndex, 1).length === 0) { — }
+            </td>
             <td class="score-cell">
               <div class="score-line">
                 @if (scoring.isAdmin && selectedRound === tournament.rounds.length - 1) { <input type="number" min="0"
@@ -132,3 +138,20 @@
   </ol>
   <p>Each player plays four games, works once, and sits any remaining games. Records reset each round. Tiebreakers: wins, point differential, points scored, then draw order.</p>
 </section>
+
+@if (scoring.isAdmin && tournament && tournament.rounds.length > 0) {
+<section class="revco-card teammate-chart-card">
+  <h3>Teammate combinations</h3>
+  <p>Cumulative number of games each pair has played on the same team across all generated rounds.</p>
+  <div class="teammate-chart-scroll">
+    <table class="teammate-chart">
+      <thead><tr><th scope="col">Player</th>@for (player of teammateChartPlayers; track player) { <th scope="col" [title]="player">{{ player }}</th> }</tr></thead>
+      <tbody>
+        @for (rowPlayer of teammateChartPlayers; track rowPlayer) {
+        <tr><th scope="row">{{ rowPlayer }}</th>@for (columnPlayer of teammateChartPlayers; track columnPlayer) { <td [class.same-player]="rowPlayer === columnPlayer">{{ rowPlayer === columnPlayer ? '—' : teammateCount(rowPlayer, columnPlayer) }}</td> }</tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+}

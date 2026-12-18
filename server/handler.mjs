@@ -748,7 +748,7 @@ function sanitizeEvent(event, code) {
 function sanitizeRevcoTournament(tournament) {
   const names = (value) =>
     Array.isArray(value)
-      ? value.map((name) => (typeof name === 'string' ? name.trim() : '')).filter(Boolean).slice(0, 64)
+      ? value.map((name) => (typeof name === 'string' ? name.trim() : '')).filter(Boolean).slice(0, 96)
       : [];
   const inferredCourtCount = Array.isArray(tournament?.rounds?.[0]?.groups)
     ? tournament.rounds[0].groups.length
@@ -812,6 +812,10 @@ function sanitizeRevcoAssignment(assignment, size) {
     !Number.isInteger(workWoman) ||
     workWoman < 0 ||
     workWoman >= size
+  ) return null;
+  if (
+    new Set([...teamAMen, ...teamBMen, workMan]).size !== 5 ||
+    new Set([...teamAWomen, ...teamBWomen, workWoman]).size !== 5
   ) return null;
   return { teamAMen, teamAWomen, teamBMen, teamBWomen, workMan, workWoman };
 }
