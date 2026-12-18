@@ -12,6 +12,10 @@
         Event name
         <input name="eventName" [(ngModel)]="scoring.eventName" placeholder="Fall Brawl Fours" />
       </label>
+      <label class="checkbox-field">
+        <input type="checkbox" name="kingQueenEvent" [(ngModel)]="scoring.creatingKingQueenEvent" />
+        King &amp; Queen of the Court tournament
+      </label>
       @if (!scoring.isAdmin) {
         <label>
           Admin password

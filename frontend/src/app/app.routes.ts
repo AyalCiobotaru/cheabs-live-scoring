@@ -31,6 +31,13 @@ export const routes: Routes = [
           )
       },
       {
+        path: 'king-queen',
+        loadComponent: () =>
+          import('./routes/revco-tournament-page/revco-tournament-page.component').then(
+            (module) => module.RevcoTournamentPageComponent
+          )
+      },
+      {
         path: 'playoffs',
         loadComponent: () =>
           import('./routes/playoffs-page/playoffs-page.component').then((module) => module.PlayoffsPageComponent)

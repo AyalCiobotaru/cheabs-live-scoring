@@ -3,6 +3,7 @@
     <header class="page-header">
       <app-side-menu
         [hasEvent]="!!scoring.event"
+        [isKingQueenEvent]="scoring.event?.type === 'king-queen'"
         [isAdmin]="scoring.isAdmin"
         [poolCount]="scoring.poolCards.length"
         [favoritePoolCount]="scoring.favoritePoolCount"
@@ -20,7 +21,7 @@
         (divisionSelected)="scoring.selectDivision($event)"
       ></app-side-menu>
       <div class="header-title">
-        <p>Pool play scoring</p>
+        <p>{{ scoring.event?.type === 'king-queen' ? 'King & Queen of the Court' : 'Pool play scoring' }}</p>
         <h1>Cheabs Live Scoring</h1>
       </div>
       <div class="header-actions">
@@ -46,7 +47,7 @@
       </div>
     </header>
 
-    @if (scoring.event) {
+    @if (scoring.event && scoring.event.type === 'standard') {
       <section class="setup-panel" aria-label="Event navigation">
         <div class="event-title">
           <div>

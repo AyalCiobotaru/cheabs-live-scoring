@@ -1,0 +1,127 @@
+<section class="revco-heading">
+  <p>CHRVA Adult Volleyball · Reverse Coed 4s</p>
+  <h2>King &amp; Queen of the Court</h2>
+  <p>Three rounds · four games and one work assignment per player each round</p>
+</section>
+
+@if (status || scoring.eventError) { <p class="revco-status" role="status">{{ scoring.eventError || status }}</p> }
+
+@if (scoring.isAdmin && (!tournament || tournament.rounds.length === 0)) {
+<section class="revco-card">
+  <h3>Director setup</h3>
+  <p>Enter 10 distinct players in each list. Drawing the opening round publishes the assignments to the public tab.</p>
+  <div class="name-grid">
+    <label>Men<textarea [(ngModel)]="menText" placeholder="One name per line"></textarea></label>
+    <label>Women<textarea [(ngModel)]="womenText" placeholder="One name per line"></textarea></label>
+  </div>
+  <button type="button" class="primary" (click)="drawOpeningRound()">Draw and publish Round 1</button>
+</section>
+}
+
+@if (!tournament || tournament.rounds.length === 0) {
+<section class="revco-card public-empty">
+  <h3>Assignments are not published yet</h3>
+  <p>The tournament director will publish Round 1 after check-in.</p>
+</section>
+} @else {
+<nav class="round-tabs" aria-label="Tournament rounds">
+  @for (item of tournament.rounds; track $index) {
+  <button type="button" class="secondary" [class.active]="selectedRound === $index"
+    (click)="selectedRound = $index">Round {{ $index + 1 }}</button>
+  }
+</nav>
+@if (round) {
+<section class="revco-card round-summary">
+  <div>
+    <h3>Round {{ selectedRound + 1 }} · Games to {{ targets[selectedRound] }}</h3>
+    <p>{{ progress(round) }} of 10 final scores recorded</p>
+  </div>
+  @if (scoring.isAdmin && selectedRound < 2 && selectedRound===tournament.rounds.length - 1) { <button type="button"
+    class="primary" [disabled]="!complete(round)" (click)="advance()">Build Round {{ selectedRound + 2 }}
+    assignments</button>
+    }
+</section>
+@if (selectedRound === 2 && complete(round)) {
+<section class="revco-card winners">
+  <h3>Final results</h3>
+  <p><strong>King:</strong> {{ standings(round, 0, 0)[0].name }} · <strong>Queen:</strong> {{ standings(round, 0,
+    1)[0].name }}</p>
+  <p><strong>Silver winners:</strong> {{ standings(round, 1, 0)[0].name }} and {{ standings(round, 1, 1)[0].name }}</p>
+</section>
+}
+<div class="court-grid">
+  @for (court of [0, 1]; track court) {
+  <article class="revco-card court-card">
+    <h3>{{ courtLabels[selectedRound][court] }}</h3>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Game</th>
+            <th>Team A</th>
+            <th>Team B</th>
+            <th>Work</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (score of round.scores[court]; track $index; let gameIndex = $index) {
+          <tr>
+            <td>{{ gameIndex + 1 }}</td>
+            <td>@for (index of game(gameIndex).teamAMen; track index) { <span>{{ player(round, court, 0, index)
+                }}</span> } @for (index of game(gameIndex).teamAWomen; track index) { <span>{{ player(round, court, 1,
+                index) }}</span> }</td>
+            <td>@for (index of game(gameIndex).teamBMen; track index) { <span>{{ player(round, court, 0, index)
+                }}</span> } @for (index of game(gameIndex).teamBWomen; track index) { <span>{{ player(round, court, 1,
+                index) }}</span> }</td>
+            <td><span>{{ player(round, court, 0, game(gameIndex).workMan) }}</span><span>{{ player(round, court, 1,
+                game(gameIndex).workWoman) }}</span></td>
+            <td class="score-cell">
+              <div class="score-line">
+                @if (scoring.isAdmin && selectedRound === tournament.rounds.length - 1) { <input type="number" min="0"
+                  max="99" [value]="score[0]" (change)="saveScore(court, gameIndex, 0, $any($event.target).value)"
+                  aria-label="Team A score"> <span>–</span> <input type="number" min="0" max="99" [value]="score[1]"
+                  (change)="saveScore(court, gameIndex, 1, $any($event.target).value)" aria-label="Team B score"> }
+                @else { {{ completeScore(score) ? score[0] + ' – ' + score[1] : '—' }} }
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="standings-grid">@for (sex of [0, 1]; track sex) { <table>
+        <thead>
+          <tr>
+            <th>{{ sex ? 'Women' : 'Men' }}</th>
+            <th>W–L</th>
+            <th>Diff.</th>
+            <th>Points</th>
+          </tr>
+        </thead>
+        <tbody>@for (standing of standings(round, court, sex); track standing.name) { <tr>
+            <td>{{ standing.name }}</td>
+            <td>{{ standing.wins }}–{{ standing.losses }}</td>
+            <td>{{ standing.differential > 0 ? '+' : '' }}{{ standing.differential }}</td>
+            <td>{{ standing.pointsFor }}</td>
+          </tr> }</tbody>
+      </table> }</div>
+  </article>
+  }
+</div>
+@if (scoring.isAdmin) { <section class="revco-card danger-zone"><button type="button" class="secondary"
+    (click)="reset()">Reset tournament</button></section> }
+}
+}
+
+<section class="revco-card format-card">
+  <h3>Tournament format</h3>
+  <p>All rounds are played to 21</p>
+  <ol>
+    <li>Round 1 is a random draw. Top two men and women on each court plus the better third-place man and woman
+      advance to Upper.</li>
+    <li>Round 2: Upper’s top three and Lower’s top two of each gender advance to Gold.</li>
+    <li>Round 3: The top-ranked man and woman in Gold are crowned King and Queen.</li>
+  </ol>
+  <p>Each round resets records. Tiebreakers: wins, point differential, points scored, then the opening draw order.</p>
+</section>

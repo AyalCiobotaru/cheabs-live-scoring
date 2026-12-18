@@ -83,6 +83,7 @@ export class ScoringEventStateService {
   event: EventState | null = null;
   eventCode = localStorage.getItem(CURRENT_EVENT_KEY) ?? '';
   eventName = '';
+  creatingKingQueenEvent = false;
   landingMode: 'join' | 'create' = 'join';
   showingAdminSignIn = false;
   loadingEvent = false;
@@ -292,6 +293,7 @@ export class ScoringEventStateService {
     const code = this.normalizeEventCode(eventCode);
 
     if (this.event?.code === code) {
+      await this.ensureEventRoute();
       return;
     }
 
@@ -317,7 +319,8 @@ export class ScoringEventStateService {
       this.draftPool = null;
       this.loadPoolFavorites();
       this.persistLocal();
-      await this.realtime.connect(this.event.code);
+      await this.ensureEventRoute();
+      void this.realtime.connect(this.event.code);
     } catch {
       this.event = null;
       this.eventError = `Event ${code} doesn't exist.`;
@@ -361,7 +364,7 @@ export class ScoringEventStateService {
       this.draftPool = null;
       this.loadPoolFavorites();
       this.persistLocal();
-      await this.router.navigate(['/events', this.event.code]);
+      await this.navigateToEventHome();
       this.bump();
       void this.realtime.connect(this.event.code);
 
@@ -454,6 +457,28 @@ export class ScoringEventStateService {
     this.showingFavoritePools = false;
     void this.router.navigate(['/events', this.event.code], { queryParams: this.filterQueryParams() });
     this.bump();
+  }
+
+  async saveRevcoTournament(): Promise<boolean> {
+    if (!this.event || !this.isAdmin || !this.event.revcoTournament) return false;
+    this.eventError = '';
+    try {
+      const response = await fetch(`/api/scoring/events/${this.event.code}/revco-tournament`, {
+        method: 'PUT',
+        headers: this.adminHeaders(),
+        body: JSON.stringify({ tournament: this.event.revcoTournament })
+      });
+      if (!response.ok) throw new Error(await this.errorMessage(response));
+      const body = (await response.json()) as { event: EventState };
+      this.event = this.normalizeEvent(body.event);
+      this.persistLocal();
+      this.bump();
+      return true;
+    } catch (error) {
+      this.eventError = error instanceof Error ? error.message : 'Unable to save the tournament.';
+      this.bump();
+      return false;
+    }
   }
 
   openEventOverview(): void {
@@ -1343,7 +1368,13 @@ export class ScoringEventStateService {
         method: create ? 'POST' : 'GET',
         headers: create ? this.adminHeaders() : undefined,
         cache: create ? undefined : 'no-store',
-        body: create ? JSON.stringify({ code, name: this.eventName.trim() || code }) : undefined
+        body: create
+          ? JSON.stringify({
+              code,
+              name: this.eventName.trim() || code,
+              type: this.creatingKingQueenEvent ? 'king-queen' : 'standard'
+            })
+          : undefined
       });
 
       if (!response.ok) {
@@ -1357,8 +1388,8 @@ export class ScoringEventStateService {
       this.activePoolId = this.event.activePoolId;
       this.loadPoolFavorites();
       this.persistLocal();
-      await this.realtime.connect(this.event.code);
-      await this.router.navigate(['/events', this.event.code]);
+      await this.navigateToEventHome();
+      void this.realtime.connect(this.event.code);
     } catch (error) {
       this.eventError = error instanceof Error ? error.message : 'Unable to open event.';
     } finally {
@@ -1560,12 +1591,14 @@ export class ScoringEventStateService {
     return {
       ...local,
       name: remote.name || local.name,
+      type: remote.type,
       pools: mergedPools,
       playoffs: this.isAdmin
         ? remoteIsNewer
           ? this.mergePlayoffs(local.playoffs, remote.playoffs)
           : local.playoffs
         : remote.playoffs,
+      revcoTournament: remoteIsNewer ? remote.revcoTournament : local.revcoTournament,
       activePoolId: mergedPools.some((pool) => pool.id === activePoolId) ? activePoolId : (mergedPools[0]?.id ?? null),
       updatedAt: this.isNewer(remote.updatedAt, local.updatedAt) ? remote.updatedAt : local.updatedAt
     };
@@ -1606,11 +1639,33 @@ export class ScoringEventStateService {
     return {
       code: this.normalizeEventCode(event.code),
       name: typeof event.name === 'string' && event.name.trim() ? event.name.trim() : event.code,
+      type: event.revcoTournament || event.type === 'king-queen' ? 'king-queen' : 'standard',
       pools,
       playoffs: this.isAdmin ? normalizedPlayoffs : normalizedPlayoffs.filter((playoff) => playoff.published),
+      revcoTournament: event.revcoTournament ?? null,
       activePoolId,
       updatedAt: typeof event.updatedAt === 'string' ? event.updatedAt : null
     };
+  }
+
+  private async navigateToEventHome(): Promise<void> {
+    if (!this.event) return;
+    await this.router.navigate(
+      this.event.type === 'king-queen'
+        ? ['/events', this.event.code, 'king-queen']
+        : ['/events', this.event.code]
+    );
+  }
+
+  private async ensureEventRoute(): Promise<void> {
+    if (!this.event) return;
+    const path = this.router.url.split('?')[0];
+    const tournamentPath = `/events/${this.event.code}/king-queen`;
+    if (this.event.type === 'king-queen' && path !== tournamentPath) {
+      await this.router.navigate([tournamentPath]);
+    } else if (this.event.type === 'standard' && path === tournamentPath) {
+      await this.router.navigate(['/events', this.event.code]);
+    }
   }
 
   private normalizePool(pool: PoolState): PoolState {

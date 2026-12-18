@@ -1,0 +1,28 @@
+:host { display: block; }
+.revco-heading { padding: 1.25rem; border-radius: 0.9rem; background: #132943; color: white; margin-bottom: 1rem; }
+.revco-heading h2, .revco-heading p { margin: 0.2rem 0; }
+.revco-heading p { color: #bce5ed; }
+.revco-card { background: white; border: 1px solid #d4dee9; border-radius: 0.75rem; padding: 1rem; margin-bottom: 1rem; }
+.revco-card h3 { margin-top: 0; }
+.revco-status { min-height: 1.5rem; color: #244d60; }
+.name-grid, .court-grid, .standings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+label { font-weight: 700; }
+textarea { display: block; width: 100%; min-height: 13rem; margin-top: 0.4rem; padding: 0.6rem; font: inherit; }
+.round-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.round-tabs .active { background: #145c69; border-color: #145c69; color: white; }
+.round-summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.round-summary p { margin-bottom: 0; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.45rem; border-bottom: 1px solid #dce5ef; text-align: left; vertical-align: top; }
+th { background: #eaf2f7; }
+td span { display: block; }
+.score-cell { white-space: nowrap; }
+.score-line { display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.score-line span { display: inline; }
+.score-cell input { width: 3.7rem; padding: 0.35rem; }
+.winners { background: #fff4d0; }
+.danger-zone { text-align: right; }
+.format-card li { margin-bottom: 0.5rem; }
+@media (max-width: 800px) { .court-grid, .standings-grid, .name-grid { grid-template-columns: 1fr; } .round-summary { align-items: stretch; flex-direction: column; } }
+@media print { .round-tabs, .danger-zone, button, .revco-status { display: none !important; } .revco-card { break-inside: avoid; } }

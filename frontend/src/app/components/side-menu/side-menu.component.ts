@@ -20,6 +20,7 @@ export interface CategoryFilterOption {
 })
 export class SideMenuComponent {
   @Input() hasEvent = false;
+  @Input() isKingQueenEvent = false;
   @Input() isAdmin = false;
   @Input() poolCount = 0;
   @Input() favoritePoolCount = 0;

@@ -141,6 +141,7 @@ export async function handleApiRequest(request, response) {
     const playoffScoreMatch = url.pathname.match(
       /^\/api\/scoring\/events\/([A-Z0-9-]+)\/playoffs\/([^/]+)\/matches\/([^/]+)$/
     );
+    const revcoTournamentMatch = url.pathname.match(/^\/api\/scoring\/events\/([A-Z0-9-]+)\/revco-tournament$/);
 
     if (route === 'GET /api/health') {
       return json(response, { ok: true });
@@ -183,6 +184,9 @@ export async function handleApiRequest(request, response) {
         {
           code,
           name: typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim() : code,
+          type: payload.type === 'king-queen' ? 'king-queen' : 'standard',
+          revcoTournament:
+            payload.type === 'king-queen' ? { men: [], women: [], rounds: [], updatedAt: now } : null,
           pools: [],
           activePoolId: null,
           updatedAt: now
@@ -230,6 +234,22 @@ export async function handleApiRequest(request, response) {
       }
 
       return json(response, { event: isAdminRequest(request) ? event : publicEvent(event) });
+    }
+
+    if (revcoTournamentMatch && request.method === 'PUT') {
+      requireAdmin(request);
+      const code = normalizeEventCode(revcoTournamentMatch[1]);
+      const event = await readEvent(code);
+      if (!event) throw httpError(404, 'Event not found.', 'ERR_EVENT_NOT_FOUND');
+      if (event.type !== 'king-queen') {
+        throw httpError(409, 'This is not a King & Queen event.', 'ERR_EVENT_TYPE');
+      }
+      const payload = await readJson(request);
+      event.revcoTournament = sanitizeRevcoTournament(payload.tournament);
+      event.updatedAt = event.revcoTournament.updatedAt;
+      await writeEvent(event);
+      await publishEvent(event, 'event-updated');
+      return json(response, { event });
     }
 
     if (bulkPoolsMatch && request.method === 'PUT') {
@@ -716,10 +736,40 @@ function sanitizeEvent(event, code) {
   return {
     code,
     name: typeof event?.name === 'string' && event.name.trim() ? event.name.trim() : code,
+    type: event?.revcoTournament || event?.type === 'king-queen' ? 'king-queen' : 'standard',
     pools,
     playoffs,
+    revcoTournament: event?.revcoTournament ? sanitizeRevcoTournament(event.revcoTournament) : null,
     activePoolId,
     updatedAt: typeof event?.updatedAt === 'string' ? event.updatedAt : new Date().toISOString()
+  };
+}
+
+function sanitizeRevcoTournament(tournament) {
+  const names = (value) =>
+    Array.isArray(value)
+      ? value.map((name) => (typeof name === 'string' ? name.trim() : '')).filter(Boolean).slice(0, 10)
+      : [];
+  const sourceRounds = Array.isArray(tournament?.rounds) ? tournament.rounds.slice(0, 3) : [];
+  const rounds = sourceRounds.map((round) => ({
+    groups: Array.from({ length: 2 }, (_, court) =>
+      Array.from({ length: 2 }, (_, sex) => names(round?.groups?.[court]?.[sex]).slice(0, 5))
+    ),
+    scores: Array.from({ length: 2 }, (_, court) =>
+      Array.from({ length: 5 }, (_, game) =>
+        Array.from({ length: 2 }, (_, side) => {
+          const source = round?.scores?.[court]?.[game]?.[side];
+          const value = Number(source);
+          return source !== null && source !== '' && Number.isInteger(value) && value >= 0 && value <= 99 ? value : null;
+        })
+      )
+    )
+  }));
+  return {
+    men: names(tournament?.men),
+    women: names(tournament?.women),
+    rounds,
+    updatedAt: typeof tournament?.updatedAt === 'string' ? tournament.updatedAt : new Date().toISOString()
   };
 }
 
