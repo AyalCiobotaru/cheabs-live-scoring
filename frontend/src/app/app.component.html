@@ -1,4 +1,4 @@
-<main>
+<main [class.king-queen-layout]="scoring.event?.type === 'king-queen'">
   <section class="scoring-shell" [attr.data-state-version]="scoring.version()">
     <header class="page-header">
       <app-side-menu

@@ -24,6 +24,7 @@ const WOMEN_GAME_ORDER = [1, 3, 0, 4, 2];
 @Component({
   selector: 'app-revco-tournament-page',
   standalone: true,
+  host: { '[class.public-view]': '!scoring.isAdmin' },
   imports: [FormsModule],
   templateUrl: './revco-tournament-page.component.html',
   styleUrl: './revco-tournament-page.component.scss'
@@ -36,6 +37,7 @@ export class RevcoTournamentPageComponent {
   menText = '';
   womenText = '';
   status = '';
+  selectedChartPlayer: string | null = null;
 
   constructor() {
     const tournament = this.tournament;
@@ -199,6 +201,14 @@ export class RevcoTournamentPageComponent {
 
   get teammateChartPlayers(): string[] {
     return [...(this.tournament?.men ?? []), ...(this.tournament?.women ?? [])];
+  }
+
+  chartColumnLabel(name: string): string {
+    return name.trim().split(/\s+/)[0] ?? '';
+  }
+
+  selectChartRow(player: string): void {
+    this.selectedChartPlayer = this.selectedChartPlayer === player ? null : player;
   }
 
   teammateCount(left: string, right: string): number {

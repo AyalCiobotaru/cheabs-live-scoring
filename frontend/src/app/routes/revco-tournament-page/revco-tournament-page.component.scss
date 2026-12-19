@@ -28,11 +28,31 @@ td span { display: block; }
 .danger-zone { text-align: right; }
 .format-card li { margin-bottom: 0.5rem; }
 .teammate-chart-scroll { overflow: auto; max-height: 70vh; }
-.teammate-chart { width: max-content; min-width: 100%; font-size: 0.85rem; }
+.teammate-chart { width: 100%; font-size: 0.85rem; }
 .teammate-chart th, .teammate-chart td { min-width: 2.5rem; text-align: center; }
+.teammate-chart thead th:not(:first-child) { min-width: 3.75rem; }
 .teammate-chart thead th { position: sticky; top: 0; z-index: 2; max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.teammate-chart thead th:first-child, .teammate-chart tbody th { position: sticky; left: 0; z-index: 1; text-align: left; white-space: nowrap; }
+.teammate-chart thead th:first-child, .teammate-chart tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 11rem;
+  min-width: 11rem;
+  max-width: 11rem;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .teammate-chart thead th:first-child { z-index: 3; }
 .teammate-chart .same-player { background: #eef2f6; color: #738095; }
-@media (max-width: 800px) { .court-grid, .standings-grid, .name-grid { grid-template-columns: 1fr; } .round-summary { align-items: stretch; flex-direction: column; } }
+.teammate-chart tbody tr { cursor: pointer; }
+.teammate-chart tbody tr:hover > *, .teammate-chart tbody tr:focus-visible > * { background: #e2f1f5; }
+.teammate-chart tbody tr.selected-row > * { background: #c8e5eb; }
+.teammate-chart tbody tr.selected-row > .same-player { background: #b8d8df; }
+@media (max-width: 800px) {
+  :host(.public-view) { box-sizing: border-box; padding-right: 0.35rem; }
+  .court-grid, .standings-grid, .name-grid { grid-template-columns: 1fr; }
+  .round-summary { align-items: stretch; flex-direction: column; }
+}
 @media print { .round-tabs, .danger-zone, button, .revco-status { display: none !important; } .revco-card { break-inside: avoid; } }

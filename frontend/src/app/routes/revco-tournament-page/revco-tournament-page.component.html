@@ -145,10 +145,16 @@
   <p>Cumulative number of games each pair has played on the same team across all generated rounds.</p>
   <div class="teammate-chart-scroll">
     <table class="teammate-chart">
-      <thead><tr><th scope="col">Player</th>@for (player of teammateChartPlayers; track player) { <th scope="col" [title]="player">{{ player }}</th> }</tr></thead>
+      <thead><tr><th scope="col">Player</th>@for (player of teammateChartPlayers; track player) { <th scope="col" [title]="player">{{ chartColumnLabel(player) }}</th> }</tr></thead>
       <tbody>
         @for (rowPlayer of teammateChartPlayers; track rowPlayer) {
-        <tr><th scope="row">{{ rowPlayer }}</th>@for (columnPlayer of teammateChartPlayers; track columnPlayer) { <td [class.same-player]="rowPlayer === columnPlayer">{{ rowPlayer === columnPlayer ? '—' : teammateCount(rowPlayer, columnPlayer) }}</td> }</tr>
+        <tr
+          tabindex="0"
+          [class.selected-row]="selectedChartPlayer === rowPlayer"
+          [attr.aria-selected]="selectedChartPlayer === rowPlayer"
+          (click)="selectChartRow(rowPlayer)"
+          (keydown.enter)="selectChartRow(rowPlayer)"
+        ><th scope="row">{{ rowPlayer }}</th>@for (columnPlayer of teammateChartPlayers; track columnPlayer) { <td [class.same-player]="rowPlayer === columnPlayer">{{ rowPlayer === columnPlayer ? '—' : teammateCount(rowPlayer, columnPlayer) }}</td> }</tr>
         }
       </tbody>
     </table>

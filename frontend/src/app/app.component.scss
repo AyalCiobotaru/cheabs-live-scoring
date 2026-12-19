@@ -5,6 +5,11 @@ main {
   padding: 16px;
 }
 
+main.king-queen-layout {
+  margin: 0;
+  max-width: none;
+}
+
 @media (max-width: 640px) {
   main {
     padding: 10px;
