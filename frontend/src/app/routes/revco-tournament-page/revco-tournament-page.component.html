@@ -1,7 +1,7 @@
 <section class="revco-heading">
   <p>CHRVA Adult Volleyball · Reverse Coed 4s</p>
   <h2>King &amp; Queen of the Court</h2>
-  <p>Three rounds · four games and one work assignment per player each round</p>
+  <p>Three rounds · four games per player, or five on eight-player courts</p>
 </section>
 
 @if (status || scoring.eventError) { <p class="revco-status" role="status">{{ scoring.eventError || status }}</p> }
@@ -133,10 +133,11 @@
   <p>All rounds are played to 21</p>
   <ol>
     <li>Round 1 is a random draw within each pool.</li>
-    <li>After each round, players are ranked across all courts and divided into evenly sized performance tiers.</li>
+    <li>After Round 1, players are ranked across all courts and divided into evenly sized performance tiers.</li>
+    <li>After Round 2, the top two men and women in each lower tier move up, replacing the bottom two from the tier above. Eight-player tiers exchange three instead.</li>
     <li>Round 3: The top-ranked man and woman in Gold are crowned King and Queen.</li>
   </ol>
-  <p>Each player plays four games, works once, and sits any remaining games. Records reset each round. Tiebreakers: wins, point differential, points scored, then draw order.</p>
+  <p>Each player plays four games and works once. On eight-player courts, each player plays five games; two players of each gender work twice. Records reset each round. Tiebreakers: wins, point differential, points scored, then draw order.</p>
 </section>
 
 @if (scoring.isAdmin && tournament && tournament.rounds.length > 0) {
