@@ -184,9 +184,11 @@ export async function handleApiRequest(request, response) {
         {
           code,
           name: typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim() : code,
-          type: payload.type === 'king-queen' ? 'king-queen' : 'standard',
+          type: payload.type === 'king-queen' || payload.type === 'cupid-shuffle' ? payload.type : 'standard',
           revcoTournament:
-            payload.type === 'king-queen' ? { men: [], women: [], courtCount: 2, rounds: [], updatedAt: now } : null,
+            payload.type === 'king-queen' || payload.type === 'cupid-shuffle'
+              ? { men: [], women: [], courtCount: 2, rounds: [], updatedAt: now }
+              : null,
           pools: [],
           activePoolId: null,
           updatedAt: now
@@ -241,8 +243,8 @@ export async function handleApiRequest(request, response) {
       const code = normalizeEventCode(revcoTournamentMatch[1]);
       const event = await readEvent(code);
       if (!event) throw httpError(404, 'Event not found.', 'ERR_EVENT_NOT_FOUND');
-      if (event.type !== 'king-queen') {
-        throw httpError(409, 'This is not a King & Queen event.', 'ERR_EVENT_TYPE');
+      if (event.type !== 'king-queen' && event.type !== 'cupid-shuffle') {
+        throw httpError(409, 'This is not a tournament event.', 'ERR_EVENT_TYPE');
       }
       const payload = await readJson(request);
       event.revcoTournament = sanitizeRevcoTournament(payload.tournament);
@@ -736,7 +738,11 @@ function sanitizeEvent(event, code) {
   return {
     code,
     name: typeof event?.name === 'string' && event.name.trim() ? event.name.trim() : code,
-    type: event?.revcoTournament || event?.type === 'king-queen' ? 'king-queen' : 'standard',
+    type: event?.type === 'cupid-shuffle'
+      ? 'cupid-shuffle'
+      : event?.revcoTournament || event?.type === 'king-queen'
+        ? 'king-queen'
+        : 'standard',
     pools,
     playoffs,
     revcoTournament: event?.revcoTournament ? sanitizeRevcoTournament(event.revcoTournament) : null,
@@ -761,14 +767,15 @@ function sanitizeRevcoTournament(tournament) {
     );
     const assignments = Array.from({ length: courtCount }, (_, court) => {
       const size = groups[court][0].length;
-      return Array.from({ length: size }, (_, game) =>
+      const gameCount = size === 8 ? 10 : size;
+      return Array.from({ length: gameCount }, (_, game) =>
         sanitizeRevcoAssignment(round?.assignments?.[court]?.[game], size)
       );
     });
     return {
       groups,
       scores: Array.from({ length: courtCount }, (_, court) =>
-        Array.from({ length: groups[court][0].length }, (_, game) =>
+        Array.from({ length: groups[court][0].length === 8 ? 10 : groups[court][0].length }, (_, game) =>
         Array.from({ length: 2 }, (_, side) => {
           const source = round?.scores?.[court]?.[game]?.[side];
           const value = Number(source);
@@ -801,6 +808,9 @@ function sanitizeRevcoAssignment(assignment, size) {
   const teamBWomen = pair(assignment?.teamBWomen);
   const workMan = assignment?.workMan;
   const workWoman = assignment?.workWoman;
+  const secondWorkMan = assignment?.secondWorkMan;
+  const secondWorkWoman = assignment?.secondWorkWoman;
+  const hasSecondWorkers = secondWorkMan !== undefined || secondWorkWoman !== undefined;
   if (
     !teamAMen ||
     !teamAWomen ||
@@ -811,13 +821,29 @@ function sanitizeRevcoAssignment(assignment, size) {
     workMan >= size ||
     !Number.isInteger(workWoman) ||
     workWoman < 0 ||
-    workWoman >= size
+    workWoman >= size ||
+    (hasSecondWorkers && (
+      !Number.isInteger(secondWorkMan) ||
+      secondWorkMan < 0 ||
+      secondWorkMan >= size ||
+      !Number.isInteger(secondWorkWoman) ||
+      secondWorkWoman < 0 ||
+      secondWorkWoman >= size
+    ))
   ) return null;
   if (
-    new Set([...teamAMen, ...teamBMen, workMan]).size !== 5 ||
-    new Set([...teamAWomen, ...teamBWomen, workWoman]).size !== 5
+    new Set([...teamAMen, ...teamBMen, workMan, ...(hasSecondWorkers ? [secondWorkMan] : [])]).size !== (hasSecondWorkers ? 6 : 5) ||
+    new Set([...teamAWomen, ...teamBWomen, workWoman, ...(hasSecondWorkers ? [secondWorkWoman] : [])]).size !== (hasSecondWorkers ? 6 : 5)
   ) return null;
-  return { teamAMen, teamAWomen, teamBMen, teamBWomen, workMan, workWoman };
+  return {
+    teamAMen,
+    teamAWomen,
+    teamBMen,
+    teamBWomen,
+    workMan,
+    workWoman,
+    ...(hasSecondWorkers ? { secondWorkMan, secondWorkWoman } : {})
+  };
 }
 
 function sanitizePool(pool) {

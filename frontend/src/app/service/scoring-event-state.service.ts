@@ -83,7 +83,7 @@ export class ScoringEventStateService {
   event: EventState | null = null;
   eventCode = localStorage.getItem(CURRENT_EVENT_KEY) ?? '';
   eventName = '';
-  creatingKingQueenEvent = false;
+  creatingEventType: EventState['type'] = 'standard';
   landingMode: 'join' | 'create' = 'join';
   showingAdminSignIn = false;
   loadingEvent = false;
@@ -1372,7 +1372,7 @@ export class ScoringEventStateService {
           ? JSON.stringify({
               code,
               name: this.eventName.trim() || code,
-              type: this.creatingKingQueenEvent ? 'king-queen' : 'standard'
+              type: this.creatingEventType
             })
           : undefined
       });
@@ -1639,7 +1639,11 @@ export class ScoringEventStateService {
     return {
       code: this.normalizeEventCode(event.code),
       name: typeof event.name === 'string' && event.name.trim() ? event.name.trim() : event.code,
-      type: event.revcoTournament || event.type === 'king-queen' ? 'king-queen' : 'standard',
+      type: event.type === 'cupid-shuffle'
+        ? 'cupid-shuffle'
+        : event.revcoTournament || event.type === 'king-queen'
+          ? 'king-queen'
+          : 'standard',
       pools,
       playoffs: this.isAdmin ? normalizedPlayoffs : normalizedPlayoffs.filter((playoff) => playoff.published),
       revcoTournament: event.revcoTournament ?? null,
@@ -1650,20 +1654,23 @@ export class ScoringEventStateService {
 
   private async navigateToEventHome(): Promise<void> {
     if (!this.event) return;
+    const tournamentPath = this.event.type === 'cupid-shuffle' ? 'cupid-shuffle' : 'king-queen';
     await this.router.navigate(
-      this.event.type === 'king-queen'
-        ? ['/events', this.event.code, 'king-queen']
-        : ['/events', this.event.code]
+      this.event.type === 'standard'
+        ? ['/events', this.event.code]
+        : ['/events', this.event.code, tournamentPath]
     );
   }
 
   private async ensureEventRoute(): Promise<void> {
     if (!this.event) return;
     const path = this.router.url.split('?')[0];
-    const tournamentPath = `/events/${this.event.code}/king-queen`;
-    if (this.event.type === 'king-queen' && path !== tournamentPath) {
+    const kingQueenPath = `/events/${this.event.code}/king-queen`;
+    const cupidShufflePath = `/events/${this.event.code}/cupid-shuffle`;
+    const tournamentPath = this.event.type === 'cupid-shuffle' ? cupidShufflePath : kingQueenPath;
+    if (this.event.type !== 'standard' && path !== tournamentPath) {
       await this.router.navigate([tournamentPath]);
-    } else if (this.event.type === 'standard' && path === tournamentPath) {
+    } else if (this.event.type === 'standard' && (path === kingQueenPath || path === cupidShufflePath)) {
       await this.router.navigate(['/events', this.event.code]);
     }
   }

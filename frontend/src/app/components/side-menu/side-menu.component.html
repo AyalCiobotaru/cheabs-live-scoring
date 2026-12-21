@@ -18,7 +18,7 @@
     <button type="button" class="secondary" (click)="closeMenu()">Close</button>
   </div>
   <nav class="side-menu-actions">
-    @if (hasEvent && !isKingQueenEvent) {
+    @if (hasEvent && !isTournamentEvent) {
       <button type="button" class="menu-action" [class.active]="showingFavoritePools" (click)="selectFavorites()">
         <span>Favorites</span>
         <small>{{ favoritePoolCount }}</small>
@@ -26,7 +26,7 @@
       <button type="button" class="menu-action" (click)="selectPlayoffs()">Playoffs</button>
       <button type="button" class="menu-action" (click)="selectChooseEvent()">Choose event</button>
     }
-    @if (hasEvent && isKingQueenEvent) {
+    @if (hasEvent && isTournamentEvent) {
       <button type="button" class="menu-action" (click)="selectChooseEvent()">Choose event</button>
     }
     @if (isAdmin) {
@@ -35,7 +35,7 @@
       <button type="button" class="menu-action" (click)="selectAdmin()">Admin</button>
     }
   </nav>
-  @if (hasEvent && !isKingQueenEvent && poolCount > 0) {
+  @if (hasEvent && !isTournamentEvent && poolCount > 0) {
     <div class="side-menu-divider"></div>
     <div class="division-dropdown">
       <button

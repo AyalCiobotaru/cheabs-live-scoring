@@ -17,6 +17,11 @@ interface GenderSchedule {
   workers: number[];
 }
 
+interface CupidPairInput {
+  man: string;
+  woman: string;
+}
+
 const MEN_PAIRINGS: Array<[[number, number], [number, number]]> = [
   [[1, 4], [2, 3]],
   [[0, 2], [3, 4]],
@@ -41,6 +46,8 @@ export class RevcoTournamentPageComponent {
   courtCount = 2;
   menText = '';
   womenText = '';
+  cupidPairs: CupidPairInput[] = [];
+  pairsToAdd = 1;
   status = '';
   selectedChartPlayer: string | null = null;
 
@@ -48,6 +55,7 @@ export class RevcoTournamentPageComponent {
     const tournament = this.tournament;
     this.menText = tournament?.men.join('\n') ?? '';
     this.womenText = tournament?.women.join('\n') ?? '';
+    this.cupidPairs = tournament?.men.map((man, index) => ({ man, woman: tournament.women[index] ?? '' })) ?? [];
     this.courtCount = tournament?.courtCount ?? 2;
     this.selectedRound = Math.max(0, (tournament?.rounds.length ?? 1) - 1);
   }
@@ -56,13 +64,18 @@ export class RevcoTournamentPageComponent {
     return this.scoring.event?.revcoTournament ?? null;
   }
 
+  get isCupidShuffle(): boolean {
+    return this.scoring.event?.type === 'cupid-shuffle';
+  }
+
   get round(): RevcoTournamentRound | null {
     return this.tournament?.rounds[this.selectedRound] ?? null;
   }
 
   get validCourtCounts(): number[] {
-    const men = this.parseNames(this.menText);
-    const women = this.parseNames(this.womenText);
+    const [men, women] = this.isCupidShuffle
+      ? this.cupidPairNames()
+      : [this.parseNames(this.menText), this.parseNames(this.womenText)];
     if (men.length !== women.length) return [];
     return Array.from({ length: Math.min(12, Math.floor(men.length / 5)) }, (_, index) => index + 1).filter(
       (count) => Math.floor(men.length / count) >= 5 && Math.ceil(men.length / count) <= 8
@@ -71,14 +84,19 @@ export class RevcoTournamentPageComponent {
 
   async drawOpeningRound(): Promise<void> {
     if (!this.scoring.isAdmin || this.tournament?.rounds.length) return;
-    const men = this.parseNames(this.menText);
-    const women = this.parseNames(this.womenText);
+    const [men, women] = this.isCupidShuffle
+      ? this.cupidPairNames()
+      : [this.parseNames(this.menText), this.parseNames(this.womenText)];
     if (!this.validNames(men) || !this.validNames(women) || men.length !== women.length) {
-      this.status = 'Enter equal numbers of distinct men and women.';
+      this.status = this.isCupidShuffle
+        ? 'Enter both names for every team and use each name only once.'
+        : 'Enter equal numbers of distinct men and women.';
       return;
     }
     if (!this.validCourtCounts.includes(this.courtCount)) {
-      this.status = 'Choose a court count that creates pools of 5 to 8 men and 5 to 8 women.';
+      this.status = this.isCupidShuffle
+        ? 'Choose a court count that creates pools of 5 to 8 teams.'
+        : 'Choose a court count that creates pools of 5 to 8 men and 5 to 8 women.';
       return;
     }
     if (!this.scoring.event) return;
@@ -127,13 +145,42 @@ export class RevcoTournamentPageComponent {
   }
 
   async reset(): Promise<void> {
-    if (!this.scoring.isAdmin || !this.scoring.event || !confirm('Reset the King & Queen tournament and erase all scores?')) return;
+    const tournamentName = this.isCupidShuffle ? 'Cupid Shuffle' : 'King & Queen';
+    if (!this.scoring.isAdmin || !this.scoring.event || !confirm(`Reset the ${tournamentName} tournament and erase all scores?`)) return;
     this.scoring.event.revcoTournament = { men: [], women: [], courtCount: 2, rounds: [], updatedAt: null };
     this.menText = '';
     this.womenText = '';
+    this.cupidPairs = [];
     this.selectedRound = 0;
     this.courtCount = 2;
     this.status = (await this.scoring.saveRevcoTournament()) ? 'Tournament reset.' : 'The tournament could not be reset.';
+  }
+
+  async returnToSetup(): Promise<void> {
+    const tournament = this.tournament;
+    if (!this.scoring.isAdmin || !tournament) return;
+    const hasScores = tournament.rounds.some((round) =>
+      round.scores.some((court) => court.some((score) => score.some((value) => value !== null)))
+    );
+    if (hasScores && !confirm('Returning to setup will erase all scores and round assignments. Names and the court count will be preserved. Continue?')) return;
+    const previousRounds = tournament.rounds;
+    const previousRound = this.selectedRound;
+    const previousUpdatedAt = tournament.updatedAt;
+    this.menText = tournament.men.join('\n');
+    this.womenText = tournament.women.join('\n');
+    this.cupidPairs = tournament.men.map((man, index) => ({ man, woman: tournament.women[index] ?? '' }));
+    this.courtCount = tournament.courtCount;
+    tournament.rounds = [];
+    tournament.updatedAt = null;
+    this.selectedRound = 0;
+    if (await this.scoring.saveRevcoTournament()) {
+      this.status = 'Returned to setup with the roster preserved.';
+    } else {
+      tournament.rounds = previousRounds;
+      tournament.updatedAt = previousUpdatedAt;
+      this.selectedRound = previousRound;
+      this.status = 'The tournament could not be returned to setup.';
+    }
   }
 
   standings(round: RevcoTournamentRound, court: number, sex: number): Standing[] {
@@ -166,6 +213,30 @@ export class RevcoTournamentPageComponent {
     return players.sort((left, right) => this.compare(left, right));
   }
 
+  pairStandings(round: RevcoTournamentRound, court: number): Standing[] {
+    return this.standings(round, court, 0);
+  }
+
+  addCupidPairs(): void {
+    const remaining = 96 - this.cupidPairs.length;
+    if (remaining <= 0) return;
+    const count = Math.max(1, Math.min(remaining, Math.floor(this.pairsToAdd) || 1));
+    this.cupidPairs = [...this.cupidPairs, ...Array.from({ length: count }, () => ({ man: '', woman: '' }))];
+  }
+
+  removeCupidPair(index: number): void {
+    this.cupidPairs = this.cupidPairs.filter((_, pairIndex) => pairIndex !== index);
+  }
+
+  pairName(round: RevcoTournamentRound, court: number, index: number): string {
+    return `${round.groups[court][0][index]} & ${round.groups[court][1][index]}`;
+  }
+
+  standingPairName(round: RevcoTournamentRound, court: number, standing: Standing): string {
+    const index = round.groups[court][0].indexOf(standing.name);
+    return this.pairName(round, court, index);
+  }
+
   game(round: RevcoTournamentRound, court: number, gameIndex: number): RevcoGameAssignment {
     const saved = round.assignments?.[court]?.[gameIndex];
     if (saved) return saved;
@@ -189,7 +260,17 @@ export class RevcoTournamentPageComponent {
       ? [...assignment.teamAMen, ...assignment.teamBMen]
       : [...assignment.teamAWomen, ...assignment.teamBWomen];
     const worker = sex === 0 ? assignment.workMan : assignment.workWoman;
-    return round.groups[court][sex].filter((_, index) => index !== worker && !playing.includes(index));
+    const secondWorker = sex === 0 ? assignment.secondWorkMan : assignment.secondWorkWoman;
+    return round.groups[court][sex].filter(
+      (_, index) => index !== worker && index !== secondWorker && !playing.includes(index)
+    );
+  }
+
+  sittingPairNames(round: RevcoTournamentRound, court: number, gameIndex: number): string[] {
+    return this.sittingPlayers(round, court, gameIndex, 0).map((name) => {
+      const index = round.groups[court][0].indexOf(name);
+      return this.pairName(round, court, index);
+    });
   }
 
   get teammateChartPlayers(): string[] {
@@ -286,12 +367,19 @@ export class RevcoTournamentPageComponent {
   }
 
   private parseNames(value: string): string[] { return value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean); }
+  private cupidPairNames(): [string[], string[]] {
+    const pairs = this.cupidPairs.map((pair) => ({ man: pair.man.trim(), woman: pair.woman.trim() }));
+    if (pairs.some((pair) => !pair.man || !pair.woman)) return [[], []];
+    return [pairs.map((pair) => pair.man), pairs.map((pair) => pair.woman)];
+  }
   private validNames(names: string[]): boolean { return names.length >= 5 && new Set(names.map((name) => name.toLowerCase())).size === names.length; }
   private shuffle<T>(values: T[]): T[] { const copy = [...values]; for (let i = copy.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; } return copy; }
   private newRound(groups: Array<[string[], string[]]>): RevcoTournamentRound {
-    const shuffledGroups = groups.map(
-      (court) => [this.shuffle(court[0]), this.shuffle(court[1])] as [string[], string[]]
-    );
+    const shuffledGroups = groups.map((court) => {
+      if (!this.isCupidShuffle) return [this.shuffle(court[0]), this.shuffle(court[1])] as [string[], string[]];
+      const order = this.shuffle(Array.from({ length: court[0].length }, (_, index) => index));
+      return [order.map((index) => court[0][index]), order.map((index) => court[1][index])] as [string[], string[]];
+    });
     return {
       groups: shuffledGroups,
       assignments: shuffledGroups.map((group) => this.generateAssignments(group[0].length)),
@@ -304,6 +392,7 @@ export class RevcoTournamentPageComponent {
   }
 
   private generateAssignments(size: number): RevcoGameAssignment[] {
+    if (this.isCupidShuffle) return this.generateCupidAssignments(size);
     let best: RevcoGameAssignment[] | null = null;
     let bestScore = Number.NEGATIVE_INFINITY;
     for (let attempt = 0; attempt < 80; attempt += 1) {
@@ -334,6 +423,67 @@ export class RevcoTournamentPageComponent {
     }
     if (!best) throw new Error(`Unable to generate a valid ${size}-player schedule.`);
     return best;
+  }
+
+  private generateCupidAssignments(size: number): RevcoGameAssignment[] {
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      const order = this.shuffle(Array.from({ length: size }, (_, index) => index));
+      const schedule = this.genderSchedule(order);
+      if (!schedule) continue;
+      const secondWorkers = size >= 7 ? this.secondWorkers(schedule) : null;
+      if (size >= 7 && !secondWorkers) continue;
+      return schedule.pairings.map((pairing, game) => ({
+        teamAMen: pairing[0],
+        teamAWomen: pairing[0],
+        teamBMen: pairing[1],
+        teamBWomen: pairing[1],
+        workMan: schedule.workers[game],
+        workWoman: schedule.workers[game],
+        ...(secondWorkers
+          ? { secondWorkMan: secondWorkers[game], secondWorkWoman: secondWorkers[game] }
+          : {})
+      }));
+    }
+    throw new Error(`Unable to generate a valid ${size}-pair schedule.`);
+  }
+
+  private secondWorkers(schedule: GenderSchedule): number[] | null {
+    const size = Math.max(...schedule.workers) + 1;
+    const initialCounts = Array.from({ length: size }, () => 0);
+    schedule.workers.forEach((worker) => initialCounts[worker] += 1);
+    const totalWorkAssignments = schedule.pairings.length * 2;
+    const baseTarget = Math.floor(totalWorkAssignments / size);
+    const higherTargetCount = totalWorkAssignments % size;
+
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      const higherTargets = new Set(this.shuffle(Array.from({ length: size }, (_, index) => index)).slice(0, higherTargetCount));
+      const remaining = initialCounts.map(
+        (count, index) => baseTarget + Number(higherTargets.has(index)) - count
+      );
+      if (remaining.some((count) => count < 0)) continue;
+      const result = Array.from({ length: schedule.pairings.length }, () => -1);
+      const search = (game: number): boolean => {
+        if (game === schedule.pairings.length) return remaining.every((count) => count === 0);
+        const unavailable = new Set([
+          ...schedule.pairings[game][0],
+          ...schedule.pairings[game][1],
+          schedule.workers[game]
+        ]);
+        const candidates = this.shuffle(Array.from({ length: size }, (_, index) => index))
+          .filter((index) => !unavailable.has(index) && remaining[index] > 0)
+          .sort((left, right) => remaining[right] - remaining[left]);
+        for (const candidate of candidates) {
+          result[game] = candidate;
+          remaining[candidate] -= 1;
+          if (search(game + 1)) return true;
+          remaining[candidate] += 1;
+        }
+        result[game] = -1;
+        return false;
+      };
+      if (search(0)) return result;
+    }
+    return null;
   }
 
   private genderSchedule(order: number[]): GenderSchedule | null {

@@ -1,7 +1,7 @@
 <section class="revco-heading">
   <p>CHRVA Adult Volleyball · Reverse Coed 4s</p>
-  <h2>King &amp; Queen of the Court</h2>
-  <p>Three rounds · four games per player, or five on eight-player courts</p>
+  <h2>{{ isCupidShuffle ? 'Cupid Shuffle' : 'King & Queen of the Court' }}</h2>
+  <p>Three rounds · four games per {{ isCupidShuffle ? 'pair' : 'player' }}, or five on eight-{{ isCupidShuffle ? 'pair' : 'player' }} courts</p>
 </section>
 
 @if (status || scoring.eventError) { <p class="revco-status" role="status">{{ scoring.eventError || status }}</p> }
@@ -9,11 +9,29 @@
 @if (scoring.isAdmin && (!tournament || tournament.rounds.length === 0)) {
 <section class="revco-card">
   <h3>Director setup</h3>
-  <p>Enter equal numbers of distinct men and women. Each court must have 5 to 8 players of each gender.</p>
-  <div class="name-grid">
-    <label>Men<textarea [(ngModel)]="menText" placeholder="One name per line"></textarea></label>
-    <label>Women<textarea [(ngModel)]="womenText" placeholder="One name per line"></textarea></label>
-  </div>
+  @if (isCupidShuffle) {
+    <p>Add each registered team and enter both players. Each court must have 5 to 8 teams.</p>
+    <div class="pair-add-controls">
+      <label>Number of teams<input type="number" min="1" max="96" [(ngModel)]="pairsToAdd"></label>
+      <button type="button" class="secondary" [disabled]="cupidPairs.length >= 96" (click)="addCupidPairs()">Add {{ pairsToAdd || 1 }} teams</button>
+    </div>
+    <div class="pair-input-list">
+      @for (pair of cupidPairs; track $index; let pairIndex = $index) {
+        <fieldset class="pair-input-row">
+          <legend>Team {{ pairIndex + 1 }}</legend>
+          <label>Man<input type="text" [(ngModel)]="pair.man" [attr.aria-label]="'Team ' + (pairIndex + 1) + ' man'"></label>
+          <label>Woman<input type="text" [(ngModel)]="pair.woman" [attr.aria-label]="'Team ' + (pairIndex + 1) + ' woman'"></label>
+          <button type="button" class="secondary" (click)="removeCupidPair(pairIndex)">Remove</button>
+        </fieldset>
+      }
+    </div>
+  } @else {
+    <p>Enter equal numbers of distinct men and women. Each court must have 5 to 8 players of each gender.</p>
+    <div class="name-grid">
+      <label>Men<textarea [(ngModel)]="menText" placeholder="One name per line"></textarea></label>
+      <label>Women<textarea [(ngModel)]="womenText" placeholder="One name per line"></textarea></label>
+    </div>
+  }
   <label>Courts
     <select [(ngModel)]="courtCount">
       @for (count of validCourtCounts; track count) { <option [ngValue]="count">{{ count }}</option> }
@@ -50,10 +68,18 @@
 @if (selectedRound === 2 && complete(round)) {
 <section class="revco-card winners">
   <h3>Final results</h3>
-  <p><strong>King:</strong> {{ standings(round, 0, 0)[0].name }} · <strong>Queen:</strong> {{ standings(round, 0,
-    1)[0].name }}</p>
+  @if (isCupidShuffle) {
+    <p><strong>Champions:</strong> {{ standingPairName(round, 0, pairStandings(round, 0)[0]) }}</p>
+  } @else {
+    <p><strong>King:</strong> {{ standings(round, 0, 0)[0].name }} · <strong>Queen:</strong> {{ standings(round, 0,
+      1)[0].name }}</p>
+  }
   @if (round.groups.length > 1) {
-  <p><strong>Silver winners:</strong> {{ standings(round, 1, 0)[0].name }} and {{ standings(round, 1, 1)[0].name }}</p>
+    @if (isCupidShuffle) {
+      <p><strong>Silver winners:</strong> {{ standingPairName(round, 1, pairStandings(round, 1)[0]) }}</p>
+    } @else {
+      <p><strong>Silver winners:</strong> {{ standings(round, 1, 0)[0].name }} and {{ standings(round, 1, 1)[0].name }}</p>
+    }
   }
 </section>
 }
@@ -77,17 +103,32 @@
           @for (score of round.scores[court]; track $index; let gameIndex = $index) {
           <tr>
             <td class="game-column">{{ gameIndex + 1 }}</td>
-            <td>@for (index of game(round, court, gameIndex).teamAMen; track index) { <span>{{ player(round, court, 0, index)
-                }}</span> } @for (index of game(round, court, gameIndex).teamAWomen; track index) { <span>{{ player(round, court, 1,
-                index) }}</span> }</td>
-            <td>@for (index of game(round, court, gameIndex).teamBMen; track index) { <span>{{ player(round, court, 0, index)
-                }}</span> } @for (index of game(round, court, gameIndex).teamBWomen; track index) { <span>{{ player(round, court, 1,
-                index) }}</span> }</td>
-            <td><span>{{ player(round, court, 0, game(round, court, gameIndex).workMan) }}</span><span>{{ player(round, court, 1,
-                game(round, court, gameIndex).workWoman) }}</span></td>
+            @if (isCupidShuffle) {
+              <td>@for (index of game(round, court, gameIndex).teamAMen; track index) { <span>{{ pairName(round, court, index) }}</span> }</td>
+              <td>@for (index of game(round, court, gameIndex).teamBMen; track index) { <span>{{ pairName(round, court, index) }}</span> }</td>
+              <td>
+                <span>{{ pairName(round, court, game(round, court, gameIndex).workMan) }}</span>
+                @if (game(round, court, gameIndex).secondWorkMan !== undefined) {
+                  <span>{{ pairName(round, court, game(round, court, gameIndex).secondWorkMan!) }}</span>
+                }
+              </td>
+            } @else {
+              <td>@for (index of game(round, court, gameIndex).teamAMen; track index) { <span>{{ player(round, court, 0, index)
+                  }}</span> } @for (index of game(round, court, gameIndex).teamAWomen; track index) { <span>{{ player(round, court, 1,
+                  index) }}</span> }</td>
+              <td>@for (index of game(round, court, gameIndex).teamBMen; track index) { <span>{{ player(round, court, 0, index)
+                  }}</span> } @for (index of game(round, court, gameIndex).teamBWomen; track index) { <span>{{ player(round, court, 1,
+                  index) }}</span> }</td>
+              <td><span>{{ player(round, court, 0, game(round, court, gameIndex).workMan) }}</span><span>{{ player(round, court, 1,
+                  game(round, court, gameIndex).workWoman) }}</span></td>
+            }
             <td>
-              @for (name of sittingPlayers(round, court, gameIndex, 0); track name) { <span>{{ name }}</span> }
-              @for (name of sittingPlayers(round, court, gameIndex, 1); track name) { <span>{{ name }}</span> }
+              @if (isCupidShuffle) {
+                @for (name of sittingPairNames(round, court, gameIndex); track name) { <span>{{ name }}</span> }
+              } @else {
+                @for (name of sittingPlayers(round, court, gameIndex, 0); track name) { <span>{{ name }}</span> }
+                @for (name of sittingPlayers(round, court, gameIndex, 1); track name) { <span>{{ name }}</span> }
+              }
               @if (sittingPlayers(round, court, gameIndex, 0).length === 0 && sittingPlayers(round, court, gameIndex, 1).length === 0) { — }
             </td>
             <td class="score-cell">
@@ -104,6 +145,15 @@
         </tbody>
       </table>
     </div>
+    @if (isCupidShuffle) {
+      <div class="standings-grid pair-standings"><table>
+        <thead><tr><th>Pair</th><th>W–L</th><th>Diff.</th><th>Points</th></tr></thead>
+        <tbody>@for (standing of pairStandings(round, court); track standing.name) { <tr>
+          <td>{{ standingPairName(round, court, standing) }}</td><td>{{ standing.wins }}–{{ standing.losses }}</td>
+          <td>{{ standing.differential > 0 ? '+' : '' }}{{ standing.differential }}</td><td>{{ standing.pointsFor }}</td>
+        </tr> }</tbody>
+      </table></div>
+    } @else {
     <div class="standings-grid">@for (sex of [0, 1]; track sex) { <table>
         <thead>
           <tr>
@@ -120,11 +170,14 @@
             <td>{{ standing.pointsFor }}</td>
           </tr> }</tbody>
       </table> }</div>
+    }
   </article>
   }
 </div>
-@if (scoring.isAdmin) { <section class="revco-card danger-zone"><button type="button" class="secondary"
-    (click)="reset()">Reset tournament</button></section> }
+@if (scoring.isAdmin) { <section class="revco-card danger-zone">
+  <button type="button" class="secondary" (click)="returnToSetup()">Back to setup</button>
+  <button type="button" class="secondary" (click)="reset()">Reset tournament</button>
+</section> }
 }
 }
 
@@ -132,15 +185,15 @@
   <h3>Tournament format</h3>
   <p>All rounds are played to 21</p>
   <ol>
-    <li>Round 1 is a random draw within each pool.</li>
-    <li>After Round 1, players are ranked across all courts and divided into evenly sized performance tiers.</li>
-    <li>After Round 2, the top two men and women in each lower tier move up, replacing the bottom two from the tier above. Eight-player tiers exchange three instead.</li>
-    <li>Round 3: The top-ranked man and woman in Gold are crowned King and Queen.</li>
+    <li>Round 1 is a random draw within each pool. {{ isCupidShuffle ? 'Registered pairs stay together for every game and round.' : '' }}</li>
+    <li>After Round 1, {{ isCupidShuffle ? 'pairs are' : 'players are' }} ranked across all courts and divided into evenly sized performance tiers.</li>
+    <li>After Round 2, the top two {{ isCupidShuffle ? 'pairs' : 'men and women' }} in each lower tier move up, replacing the bottom two from the tier above. Eight-{{ isCupidShuffle ? 'pair' : 'player' }} tiers exchange three instead.</li>
+    <li>Round 3: {{ isCupidShuffle ? 'The top-ranked Gold pair wins the tournament.' : 'The top-ranked man and woman in Gold are crowned King and Queen.' }}</li>
   </ol>
-  <p>Each player plays four games and works once. On eight-player courts, each player plays five games; two players of each gender work twice. Records reset each round. Tiebreakers: wins, point differential, points scored, then draw order.</p>
+  <p>Each {{ isCupidShuffle ? 'pair' : 'player' }} plays four games, or five on an eight-{{ isCupidShuffle ? 'pair' : 'player' }} court. {{ isCupidShuffle ? 'One pair works each game on five- and six-pair courts; two pairs work on seven- and eight-pair courts.' : 'Each player works once, except that two players of each gender work twice on eight-player courts.' }} Records reset each round. Tiebreakers: wins, point differential, points scored, then draw order.</p>
 </section>
 
-@if (scoring.isAdmin && tournament && tournament.rounds.length > 0) {
+@if (!isCupidShuffle && scoring.isAdmin && tournament && tournament.rounds.length > 0) {
 <section class="revco-card teammate-chart-card">
   <h3>Teammate combinations</h3>
   <p>Cumulative number of games each pair has played on the same team across all generated rounds.</p>

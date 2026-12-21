@@ -6,9 +6,16 @@
 .revco-card h3 { margin-top: 0; }
 .revco-status { min-height: 1.5rem; color: #244d60; }
 .name-grid, .court-grid, .standings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.standings-grid.pair-standings { grid-template-columns: 1fr; }
 label { font-weight: 700; }
 textarea { display: block; width: 100%; min-height: 13rem; margin-top: 0.4rem; padding: 0.6rem; font: inherit; }
 select { display: block; min-width: 8rem; margin: 0.4rem 0 1rem; padding: 0.5rem; font: inherit; }
+.pair-add-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
+.pair-add-controls input, .pair-input-row input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.4rem; padding: 0.5rem; font: inherit; }
+.pair-add-controls input { width: 8rem; }
+.pair-input-list { display: grid; gap: 0.75rem; margin-bottom: 1rem; }
+.pair-input-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 0.75rem; margin: 0; padding: 0.75rem; border: 1px solid #d4dee9; border-radius: 0.6rem; }
+.pair-input-row legend { padding: 0 0.35rem; font-weight: 700; }
 .note { color: #8c3628; }
 .round-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
 .round-tabs .active { background: #145c69; border-color: #145c69; color: white; }
@@ -25,7 +32,7 @@ td span { display: block; }
 .score-line span { display: inline; }
 .score-cell input { width: 3.7rem; padding: 0.35rem; }
 .winners { background: #fff4d0; }
-.danger-zone { text-align: right; }
+.danger-zone { display: flex; justify-content: flex-end; gap: 0.75rem; }
 .format-card li { margin-bottom: 0.5rem; }
 .teammate-chart-scroll { overflow: auto; max-height: 70vh; }
 .teammate-chart { width: 100%; font-size: 0.85rem; }
@@ -53,6 +60,7 @@ td span { display: block; }
 @media (max-width: 800px) {
   :host(.public-view) { box-sizing: border-box; padding-right: 0.35rem; }
   .court-grid, .standings-grid, .name-grid { grid-template-columns: 1fr; }
+  .pair-input-row { grid-template-columns: 1fr; }
   .round-summary { align-items: stretch; flex-direction: column; }
 }
 @media print { .round-tabs, .danger-zone, button, .revco-status { display: none !important; } .revco-card { break-inside: avoid; } }

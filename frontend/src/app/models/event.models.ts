@@ -4,7 +4,7 @@ import { PlayoffConfiguration } from './playoff.models';
 export interface EventState {
   code: string;
   name: string;
-  type: 'standard' | 'king-queen';
+  type: 'standard' | 'king-queen' | 'cupid-shuffle';
   pools: PoolState[];
   playoffs: PlayoffConfiguration[];
   revcoTournament: RevcoTournamentState | null;
@@ -25,6 +25,8 @@ export interface RevcoGameAssignment {
   teamBWomen: [number, number];
   workMan: number;
   workWoman: number;
+  secondWorkMan?: number;
+  secondWorkWoman?: number;
 }
 
 export interface RevcoTournamentState {

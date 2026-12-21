@@ -38,6 +38,13 @@ export const routes: Routes = [
           )
       },
       {
+        path: 'cupid-shuffle',
+        loadComponent: () =>
+          import('./routes/revco-tournament-page/revco-tournament-page.component').then(
+            (module) => module.RevcoTournamentPageComponent
+          )
+      },
+      {
         path: 'playoffs',
         loadComponent: () =>
           import('./routes/playoffs-page/playoffs-page.component').then((module) => module.PlayoffsPageComponent)

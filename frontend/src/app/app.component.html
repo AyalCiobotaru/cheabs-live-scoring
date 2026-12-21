@@ -1,9 +1,9 @@
-<main [class.king-queen-layout]="scoring.event?.type === 'king-queen'">
+<main [class.king-queen-layout]="scoring.event?.type === 'king-queen' || scoring.event?.type === 'cupid-shuffle'">
   <section class="scoring-shell" [attr.data-state-version]="scoring.version()">
     <header class="page-header">
       <app-side-menu
         [hasEvent]="!!scoring.event"
-        [isKingQueenEvent]="scoring.event?.type === 'king-queen'"
+        [isTournamentEvent]="scoring.event?.type === 'king-queen' || scoring.event?.type === 'cupid-shuffle'"
         [isAdmin]="scoring.isAdmin"
         [poolCount]="scoring.poolCards.length"
         [favoritePoolCount]="scoring.favoritePoolCount"
@@ -21,7 +21,7 @@
         (divisionSelected)="scoring.selectDivision($event)"
       ></app-side-menu>
       <div class="header-title">
-        <p>{{ scoring.event?.type === 'king-queen' ? 'King & Queen of the Court' : 'Pool play scoring' }}</p>
+        <p>{{ scoring.event?.type === 'king-queen' ? 'King & Queen of the Court' : scoring.event?.type === 'cupid-shuffle' ? 'Cupid Shuffle' : 'Pool play scoring' }}</p>
         <h1>Cheabs Live Scoring</h1>
       </div>
       <div class="header-actions">
