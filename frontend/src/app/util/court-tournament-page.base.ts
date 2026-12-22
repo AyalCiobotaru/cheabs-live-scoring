@@ -55,6 +55,14 @@ export abstract class CourtTournamentPageBase {
     return this.tournament?.rounds[this.selectedRound] ?? null;
   }
 
+  get isSeededPoolFormat(): boolean {
+    return this.tournament?.format === 'seeded-pools';
+  }
+
+  get maxCupidPairs(): number {
+    return 96;
+  }
+
   get validCourtCounts(): number[] {
     const [men, women] = this.isCupidShuffle
       ? this.cupidPairNames()
@@ -173,7 +181,9 @@ export abstract class CourtTournamentPageBase {
       losses: 0,
       differential: 0,
       pointsFor: 0,
-      lot: index * round.groups.length + court
+      lot: this.isSeededPoolFormat
+        ? (this.tournament?.men.indexOf(name) ?? index)
+        : index * round.groups.length + court
     }));
     round.scores[court].forEach((score, gameIndex) => {
       if (!this.completeScore(score)) return;
@@ -201,7 +211,7 @@ export abstract class CourtTournamentPageBase {
   }
 
   addCupidPairs(): void {
-    const remaining = 96 - this.cupidPairs.length;
+    const remaining = this.maxCupidPairs - this.cupidPairs.length;
     if (remaining <= 0) return;
     const count = Math.max(1, Math.min(remaining, Math.floor(this.pairsToAdd) || 1));
     this.cupidPairs = [...this.cupidPairs, ...Array.from({ length: count }, () => ({ man: '', woman: '' }))];
@@ -348,14 +358,14 @@ export abstract class CourtTournamentPageBase {
     return groups;
   }
 
-  private parseNames(value: string): string[] { return value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean); }
-  private cupidPairNames(): [string[], string[]] {
+  protected parseNames(value: string): string[] { return value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean); }
+  protected cupidPairNames(): [string[], string[]] {
     const pairs = this.cupidPairs.map((pair) => ({ man: pair.man.trim(), woman: pair.woman.trim() }));
     if (pairs.some((pair) => !pair.man || !pair.woman)) return [[], []];
     return [pairs.map((pair) => pair.man), pairs.map((pair) => pair.woman)];
   }
-  private validNames(names: string[]): boolean { return names.length >= 5 && new Set(names.map((name) => name.toLowerCase())).size === names.length; }
-  private newRound(groups: Array<[string[], string[]]>): RevcoTournamentRound {
+  protected validNames(names: string[]): boolean { return names.length >= 5 && new Set(names.map((name) => name.toLowerCase())).size === names.length; }
+  protected newRound(groups: Array<[string[], string[]]>): RevcoTournamentRound {
     const shuffledGroups = groups.map((court) => {
       if (!this.isCupidShuffle) return [shuffleValues(court[0]), shuffleValues(court[1])] as [string[], string[]];
       const order = shuffleValues(Array.from({ length: court[0].length }, (_, index) => index));
@@ -365,7 +375,7 @@ export abstract class CourtTournamentPageBase {
       groups: shuffledGroups,
       assignments: shuffledGroups.map((group) => this.generateAssignments(group[0].length)),
       scores: shuffledGroups.map((group) =>
-        Array.from({ length: courtGameCount(group[0].length) }, () =>
+        Array.from({ length: courtGameCount(group[0].length, this.isSeededPoolFormat) }, () =>
           [null, null] as [number | null, number | null]
         )
       )
@@ -373,7 +383,7 @@ export abstract class CourtTournamentPageBase {
   }
 
   private generateAssignments(size: number): RevcoGameAssignment[] {
-    return generateCourtAssignments(size, this.isCupidShuffle);
+    return generateCourtAssignments(size, this.isCupidShuffle, this.isSeededPoolFormat);
   }
 
   private poolName(index: number): string {

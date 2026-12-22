@@ -83,8 +83,8 @@
             <td>@for (index of game(round, court, gameIndex).teamBMen; track index) { <span>{{ player(round, court, 0, index)
                 }}</span> } @for (index of game(round, court, gameIndex).teamBWomen; track index) { <span>{{ player(round, court, 1,
                 index) }}</span> }</td>
-            <td><span>{{ player(round, court, 0, game(round, court, gameIndex).workMan) }}</span><span>{{ player(round, court, 1,
-                game(round, court, gameIndex).workWoman) }}</span></td>
+            <td><span>{{ player(round, court, 0, game(round, court, gameIndex).workMan!) }}</span><span>{{ player(round, court, 1,
+                game(round, court, gameIndex).workWoman!) }}</span></td>
             <td>
               @for (name of sittingPlayers(round, court, gameIndex, 0); track name) { <span>{{ name }}</span> }
               @for (name of sittingPlayers(round, court, gameIndex, 1); track name) { <span>{{ name }}</span> }

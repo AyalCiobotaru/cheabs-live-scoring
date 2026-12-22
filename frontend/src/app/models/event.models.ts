@@ -23,13 +23,14 @@ export interface RevcoGameAssignment {
   teamAWomen: [number, number];
   teamBMen: [number, number];
   teamBWomen: [number, number];
-  workMan: number;
-  workWoman: number;
+  workMan?: number;
+  workWoman?: number;
   secondWorkMan?: number;
   secondWorkWoman?: number;
 }
 
 export interface RevcoTournamentState {
+  format?: 'court-ladder' | 'seeded-pools';
   men: string[];
   women: string[];
   courtCount: number;

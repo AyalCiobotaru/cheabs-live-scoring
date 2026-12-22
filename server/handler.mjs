@@ -187,7 +187,14 @@ export async function handleApiRequest(request, response) {
           type: payload.type === 'king-queen' || payload.type === 'cupid-shuffle' ? payload.type : 'standard',
           revcoTournament:
             payload.type === 'king-queen' || payload.type === 'cupid-shuffle'
-              ? { men: [], women: [], courtCount: 2, rounds: [], updatedAt: now }
+              ? {
+                  ...(payload.type === 'cupid-shuffle' ? { format: 'court-ladder' } : {}),
+                  men: [],
+                  women: [],
+                  courtCount: 2,
+                  rounds: [],
+                  updatedAt: now
+                }
               : null,
           pools: [],
           activePoolId: null,
@@ -760,22 +767,24 @@ function sanitizeRevcoTournament(tournament) {
     ? tournament.rounds[0].groups.length
     : 2;
   const courtCount = clampWholeNumber(tournament?.courtCount ?? inferredCourtCount, 1, 12);
+  const format = tournament?.format === 'seeded-pools' ? 'seeded-pools' : 'court-ladder';
+  const groupCount = format === 'seeded-pools' ? 4 : courtCount;
   const sourceRounds = Array.isArray(tournament?.rounds) ? tournament.rounds.slice(0, 3) : [];
   const rounds = sourceRounds.map((round) => {
-    const groups = Array.from({ length: courtCount }, (_, court) =>
+    const groups = Array.from({ length: groupCount }, (_, court) =>
       Array.from({ length: 2 }, (_, sex) => names(round?.groups?.[court]?.[sex]).slice(0, 8))
     );
-    const assignments = Array.from({ length: courtCount }, (_, court) => {
+    const assignments = Array.from({ length: groupCount }, (_, court) => {
       const size = groups[court][0].length;
-      const gameCount = size === 8 ? 10 : size;
+      const gameCount = format === 'seeded-pools' ? 3 : size === 8 ? 10 : size;
       return Array.from({ length: gameCount }, (_, game) =>
-        sanitizeRevcoAssignment(round?.assignments?.[court]?.[game], size)
+        sanitizeRevcoAssignment(round?.assignments?.[court]?.[game], size, format === 'seeded-pools')
       );
     });
     return {
       groups,
-      scores: Array.from({ length: courtCount }, (_, court) =>
-        Array.from({ length: groups[court][0].length === 8 ? 10 : groups[court][0].length }, (_, game) =>
+      scores: Array.from({ length: groupCount }, (_, court) =>
+        Array.from({ length: format === 'seeded-pools' ? 3 : groups[court][0].length === 8 ? 10 : groups[court][0].length }, (_, game) =>
         Array.from({ length: 2 }, (_, side) => {
           const source = round?.scores?.[court]?.[game]?.[side];
           const value = Number(source);
@@ -787,6 +796,7 @@ function sanitizeRevcoTournament(tournament) {
     };
   });
   return {
+    format,
     men: names(tournament?.men),
     women: names(tournament?.women),
     courtCount,
@@ -795,7 +805,7 @@ function sanitizeRevcoTournament(tournament) {
   };
 }
 
-function sanitizeRevcoAssignment(assignment, size) {
+function sanitizeRevcoAssignment(assignment, size, noWorkers = false) {
   const pair = (value) =>
     Array.isArray(value) &&
     value.length === 2 &&
@@ -816,12 +826,14 @@ function sanitizeRevcoAssignment(assignment, size) {
     !teamAWomen ||
     !teamBMen ||
     !teamBWomen ||
-    !Number.isInteger(workMan) ||
-    workMan < 0 ||
-    workMan >= size ||
-    !Number.isInteger(workWoman) ||
-    workWoman < 0 ||
-    workWoman >= size ||
+    (!noWorkers && (
+      !Number.isInteger(workMan) ||
+      workMan < 0 ||
+      workMan >= size ||
+      !Number.isInteger(workWoman) ||
+      workWoman < 0 ||
+      workWoman >= size
+    )) ||
     (hasSecondWorkers && (
       !Number.isInteger(secondWorkMan) ||
       secondWorkMan < 0 ||
@@ -831,6 +843,13 @@ function sanitizeRevcoAssignment(assignment, size) {
       secondWorkWoman >= size
     ))
   ) return null;
+  if (noWorkers) {
+    if (
+      new Set([...teamAMen, ...teamBMen]).size !== 4 ||
+      new Set([...teamAWomen, ...teamBWomen]).size !== 4
+    ) return null;
+    return { teamAMen, teamAWomen, teamBMen, teamBWomen };
+  }
   if (
     new Set([...teamAMen, ...teamBMen, workMan, ...(hasSecondWorkers ? [secondWorkMan] : [])]).size !== (hasSecondWorkers ? 6 : 5) ||
     new Set([...teamAWomen, ...teamBWomen, workWoman, ...(hasSecondWorkers ? [secondWorkWoman] : [])]).size !== (hasSecondWorkers ? 6 : 5)

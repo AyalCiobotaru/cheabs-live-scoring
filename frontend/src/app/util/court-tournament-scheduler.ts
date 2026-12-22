@@ -14,8 +14,27 @@ export function shuffleValues<T>(values: T[]): T[] {
   return copy;
 }
 
-export function generateCourtAssignments(size: number, pairedEntries: boolean): RevcoGameAssignment[] {
+export function generateCourtAssignments(
+  size: number,
+  pairedEntries: boolean,
+  seededPools = false
+): RevcoGameAssignment[] {
+  if (seededPools) return generateSeededPoolAssignments(size);
   return pairedEntries ? generatePairedAssignments(size) : generateIndividualAssignments(size);
+}
+
+function generateSeededPoolAssignments(size: number): RevcoGameAssignment[] {
+  if (size !== 4) throw new Error('Seeded Cupid Shuffle pools require exactly four pairs.');
+  return [
+    [[0, 1], [2, 3]],
+    [[0, 2], [1, 3]],
+    [[0, 3], [1, 2]]
+  ].map(([teamA, teamB]) => ({
+    teamAMen: teamA as [number, number],
+    teamAWomen: teamA as [number, number],
+    teamBMen: teamB as [number, number],
+    teamBWomen: teamB as [number, number]
+  }));
 }
 
 function generateIndividualAssignments(size: number): RevcoGameAssignment[] {

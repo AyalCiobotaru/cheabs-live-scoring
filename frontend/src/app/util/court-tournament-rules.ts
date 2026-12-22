@@ -20,8 +20,8 @@ export function courtPoolSizes(entryCount: number, courtCount: number): number[]
   return Array.from({ length: courtCount }, (_, index) => base + Number(index < remainder));
 }
 
-export function courtGameCount(entryCount: number): number {
-  return entryCount === 8 ? 10 : entryCount;
+export function courtGameCount(entryCount: number, seededPools = false): number {
+  return seededPools ? 3 : entryCount === 8 ? 10 : entryCount;
 }
 
 export function courtExchangeCount(upperCount: number, lowerCount: number): number {
