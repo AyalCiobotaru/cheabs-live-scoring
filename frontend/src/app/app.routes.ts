@@ -33,15 +33,15 @@ export const routes: Routes = [
       {
         path: 'king-queen',
         loadComponent: () =>
-          import('./routes/revco-tournament-page/revco-tournament-page.component').then(
-            (module) => module.RevcoTournamentPageComponent
+          import('./routes/king-queen-page/king-queen-page.component').then(
+            (module) => module.KingQueenPageComponent
           )
       },
       {
         path: 'cupid-shuffle',
         loadComponent: () =>
-          import('./routes/revco-tournament-page/revco-tournament-page.component').then(
-            (module) => module.RevcoTournamentPageComponent
+          import('./routes/cupid-shuffle-page/cupid-shuffle-page.component').then(
+            (module) => module.CupidShufflePageComponent
           )
       },
       {

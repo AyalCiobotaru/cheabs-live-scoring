@@ -1,0 +1,113 @@
+<section class="revco-heading">
+  <p>CHRVA Adult Volleyball · Reverse Coed 4s</p>
+  <h2>Cupid Shuffle</h2>
+  <p>Three rounds · four games per pair, or five on eight-pair courts</p>
+</section>
+
+@if (status || scoring.eventError) { <p class="revco-status" role="status">{{ scoring.eventError || status }}</p> }
+
+@if (scoring.isAdmin && (!tournament || tournament.rounds.length === 0)) {
+<section class="revco-card">
+  <h3>Director setup</h3>
+  <p>Add each registered team and enter both players. Each court must have 5 to 8 teams.</p>
+  <div class="pair-add-controls">
+    <label>Number of teams<input type="number" min="1" max="96" [(ngModel)]="pairsToAdd"></label>
+    <button type="button" class="secondary" [disabled]="cupidPairs.length >= 96" (click)="addCupidPairs()">Add {{ pairsToAdd || 1 }} teams</button>
+  </div>
+  <div class="pair-input-list">
+    @for (pair of cupidPairs; track $index; let pairIndex = $index) {
+      <fieldset class="pair-input-row">
+        <legend>Team {{ pairIndex + 1 }}</legend>
+        <label>Man<input type="text" [(ngModel)]="pair.man" [attr.aria-label]="'Team ' + (pairIndex + 1) + ' man'"></label>
+        <label>Woman<input type="text" [(ngModel)]="pair.woman" [attr.aria-label]="'Team ' + (pairIndex + 1) + ' woman'"></label>
+        <button type="button" class="secondary" (click)="removeCupidPair(pairIndex)">Remove</button>
+      </fieldset>
+    }
+  </div>
+  <label>Courts
+    <select [(ngModel)]="courtCount">
+      @for (count of validCourtCounts; track count) { <option [ngValue]="count">{{ count }}</option> }
+    </select>
+  </label>
+  @if (validCourtCounts.length === 0) { <p class="note">The roster cannot be divided into courts of 5 to 8 teams.</p> }
+  <button type="button" class="primary" (click)="drawOpeningRound()">Draw and publish Round 1</button>
+</section>
+}
+
+@if (!tournament || tournament.rounds.length === 0) {
+<section class="revco-card public-empty">
+  <h3>Assignments are not published yet</h3>
+  <p>The tournament director will publish Round 1 after check-in.</p>
+</section>
+} @else {
+<nav class="round-tabs" aria-label="Tournament rounds">
+  @for (item of tournament.rounds; track $index) {
+    <button type="button" class="secondary" [class.active]="selectedRound === $index" (click)="selectedRound = $index">Round {{ $index + 1 }}</button>
+  }
+</nav>
+@if (round) {
+<section class="revco-card round-summary">
+  <div><h3>Round {{ selectedRound + 1 }} · Games to {{ targets[selectedRound] }}</h3><p>{{ progress(round) }} of {{ round.scores.flat().length }} final scores recorded</p></div>
+  @if (scoring.isAdmin && selectedRound < 2 && selectedRound === tournament.rounds.length - 1) {
+    <button type="button" class="primary" [disabled]="!complete(round)" (click)="advance()">Build Round {{ selectedRound + 2 }} assignments</button>
+  }
+</section>
+@if (selectedRound === 2 && complete(round)) {
+<section class="revco-card winners">
+  <h3>Final results</h3>
+  <p><strong>Champions:</strong> {{ standingPairName(round, 0, pairStandings(round, 0)[0]) }}</p>
+  @if (round.groups.length > 1) { <p><strong>Silver winners:</strong> {{ standingPairName(round, 1, pairStandings(round, 1)[0]) }}</p> }
+</section>
+}
+<div class="court-grid">
+  @for (group of round.groups; track $index; let court = $index) {
+  <article class="revco-card court-card">
+    <h3>{{ courtLabel(selectedRound, court) }}</h3>
+    <div class="table-scroll"><table>
+      <thead><tr><th class="game-column">Game</th><th>Team A</th><th>Team B</th><th>Work</th><th>Sit</th><th>Score</th></tr></thead>
+      <tbody>
+        @for (score of round.scores[court]; track $index; let gameIndex = $index) {
+        <tr>
+          <td class="game-column">{{ gameIndex + 1 }}</td>
+          <td>@for (index of game(round, court, gameIndex).teamAMen; track index) { <span>{{ pairName(round, court, index) }}</span> }</td>
+          <td>@for (index of game(round, court, gameIndex).teamBMen; track index) { <span>{{ pairName(round, court, index) }}</span> }</td>
+          <td>
+            <span>{{ pairName(round, court, game(round, court, gameIndex).workMan) }}</span>
+            @if (game(round, court, gameIndex).secondWorkMan !== undefined) { <span>{{ pairName(round, court, game(round, court, gameIndex).secondWorkMan!) }}</span> }
+          </td>
+          <td>@for (name of sittingPairNames(round, court, gameIndex); track name) { <span>{{ name }}</span> } @if (sittingPairNames(round, court, gameIndex).length === 0) { — }</td>
+          <td class="score-cell"><div class="score-line">
+            @if (scoring.isAdmin && selectedRound === tournament.rounds.length - 1) {
+              <input type="number" min="0" max="99" [value]="score[0]" (change)="saveScore(court, gameIndex, 0, $any($event.target).value)" aria-label="Team A score"><span>–</span>
+              <input type="number" min="0" max="99" [value]="score[1]" (change)="saveScore(court, gameIndex, 1, $any($event.target).value)" aria-label="Team B score">
+            } @else { {{ completeScore(score) ? score[0] + ' – ' + score[1] : '—' }} }
+          </div></td>
+        </tr>
+        }
+      </tbody>
+    </table></div>
+    <div class="standings-grid pair-standings"><table>
+      <thead><tr><th>Pair</th><th>W–L</th><th>Diff.</th><th>Points</th></tr></thead>
+      <tbody>@for (standing of pairStandings(round, court); track standing.name) { <tr>
+        <td>{{ standingPairName(round, court, standing) }}</td><td>{{ standing.wins }}–{{ standing.losses }}</td>
+        <td>{{ standing.differential > 0 ? '+' : '' }}{{ standing.differential }}</td><td>{{ standing.pointsFor }}</td>
+      </tr> }</tbody>
+    </table></div>
+  </article>
+  }
+</div>
+@if (scoring.isAdmin) { <section class="revco-card danger-zone"><button type="button" class="secondary" (click)="returnToSetup()">Back to setup</button><button type="button" class="secondary" (click)="reset()">Reset tournament</button></section> }
+}
+}
+
+<section class="revco-card format-card">
+  <h3>Tournament format</h3>
+  <p>All rounds are played to 21.</p>
+  <ol>
+    <li>Registered pairs stay together for every game and round.</li>
+    <li>After Round 1, pairs are ranked across all courts and divided into evenly sized performance tiers.</li>
+    <li>After Round 2, the top two pairs in each lower tier move up and replace the bottom two above. Eight-pair tiers exchange three.</li>
+    <li>The top-ranked Gold pair after Round 3 wins.</li>
+  </ol>
+  <p>Pairs play four games, or five on an eight-pair court. One pair works on five- and six-pair courts; two work on seven- and eight-pair courts. Records reset each round. Tiebreakers: wins, point differential, points scored, then draw order.</p>
+</section>
